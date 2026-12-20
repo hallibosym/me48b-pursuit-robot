@@ -27,6 +27,11 @@ class PersonMover(Node):
         self.declare_parameter('start_delay', 60.0)       # sim seconds fallback if no /pursuit/go
         self.declare_parameter('rate', 20.0)
         self.declare_parameter('building', '')
+        # evasive behaviour: occasional sprints faster than the robot (forces losses of contact)
+        self.declare_parameter('sprints', True)
+        self.declare_parameter('sprint_speed', 1.0)
+        self.declare_parameter('sprint_interval', [25.0, 45.0])
+        self.declare_parameter('sprint_duration', [6.0, 10.0])
         self.b = load_building(self.get_parameter('building').value)
         g = self.b['person_graph']
         self.nodes = {k: tuple(v) for k, v in g['nodes'].items()}
@@ -60,6 +65,8 @@ class PersonMover(Node):
         self.started = False
         self.t0 = None
         self.last_t = None
+        self.sprint_until = -1.0
+        self.next_sprint = None
 
         world = self.get_parameter('world').value
         self.cli = self.create_client(SetEntityPose, f'/world/{world}/set_pose')
@@ -98,27 +105,38 @@ class PersonMover(Node):
             self.started = True
 
         self.vx = self.vy = 0.0
+        speed = self.speed
+        if self.started and self.get_parameter('sprints').value and self.mode != 'static':
+            if self.next_sprint is None:
+                self.next_sprint = now + self.rng.uniform(*self.get_parameter('sprint_interval').value)
+            if now >= self.next_sprint:
+                self.sprint_until = now + self.rng.uniform(*self.get_parameter('sprint_duration').value)
+                self.next_sprint = self.sprint_until + self.rng.uniform(*self.get_parameter('sprint_interval').value)
+                self.pause_until = None
+                self.get_logger().info('person sprints')
+            if now < self.sprint_until:
+                speed = self.get_parameter('sprint_speed').value
         if self.started and self.mode != 'static':
             if self.pause_until is not None:
-                if now >= self.pause_until:
+                if now >= self.pause_until or now < self.sprint_until:
                     self.pause_until = None
             else:
                 if self.target is None:
                     self.target = self.next_target()
                 tx, ty = self.nodes[self.target]
                 d = math.hypot(tx - self.x, ty - self.y)
-                stepd = self.speed * dt
+                stepd = speed * dt
                 if d <= stepd:
                     self.x, self.y = tx, ty
                     self.prev_node, self.cur_node = self.cur_node, self.target
                     self.target = None
-                    if self.cur_node in self.pause_nodes:
+                    if self.cur_node in self.pause_nodes and now >= self.sprint_until:
                         self.pause_until = now + self.rng.uniform(*self.pause_range)
                 else:
                     ux, uy = (tx - self.x) / d, (ty - self.y) / d
                     self.x += ux * stepd
                     self.y += uy * stepd
-                    self.vx, self.vy = ux * self.speed, uy * self.speed
+                    self.vx, self.vy = ux * speed, uy * speed
                     self.yaw = math.atan2(uy, ux)
 
         self.send_pose()
