@@ -23,12 +23,13 @@ def setup(context):
         urdf = f.read()
     sim_time = {'use_sim_time': True}
 
-    gz_cmd = ['gz', 'sim', '-r', world_path] if gui else ['gz', 'sim', '-r', '-s', world_path]
+    gz_cmd = ['gz', 'sim', '-r', world_path] if gui else ['gz', 'sim', '-r', '-s', '--headless-rendering', world_path]
     return [
         ExecuteProcess(cmd=gz_cmd, output='screen'),
         Node(package='ros_gz_sim', executable='create', output='screen',
              arguments=['-name', 'pursuit_bot', '-file', os.path.join(desc, 'models', 'pursuit_bot.sdf'),
                         '-x', str(x), '-y', str(y), '-z', '0.01', '-Y', str(yaw)]),
+        Node(package='pursuit_bringup', executable='clock_throttle', output='screen'),
         Node(package='ros_gz_bridge', executable='parameter_bridge', name='gz_bridge', output='screen',
              parameters=[{'config_file': os.path.join(bring, 'config', 'bridge.yaml'), **sim_time}]),
         Node(package='ros_gz_bridge', executable='parameter_bridge', name='gz_service_bridge',

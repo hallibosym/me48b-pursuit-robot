@@ -25,7 +25,9 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'node_graph'
     rclpy.init()
     n = Node('graph_dumper')
-    time.sleep(2.0)
+    deadline = time.time() + 8.0
+    while time.time() < deadline:
+        rclpy.spin_once(n, timeout_sec=0.2)
     edges = set()
     names = [nm for nm, ns in n.get_node_names_and_namespaces()]
     keep = [x for x in names if x in OURS or x in EXTERNAL or x.startswith('ekf_') and x.endswith('_only')]

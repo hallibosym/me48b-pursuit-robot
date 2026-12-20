@@ -77,6 +77,7 @@ class PoseHistory:
         self.tf = tf_buffer
         self.hist = deque()
         self.horizon = horizon
+        self.max_extrapolation = 0.12  # s
         self.map_odom = None  # (x, y, yaw)
         node.create_subscription(Odometry, '/odometry/filtered', self._on_odom, 50)
         node.create_timer(0.1, self._refresh_map_odom)
@@ -101,12 +102,16 @@ class PoseHistory:
         h = self.hist
         if not h:
             return None
-        if t >= h[-1][0]:                      # extrapolate (at most 0.2 s) with the last twist
+        if t >= h[-1][0]:
+            # Odometry lags the sensor: extrapolate briefly with the last twist, but refuse to guess
+            # further (under heavy CPU load a stale pose gave tens of degrees of bearing error).
             t0, x, y, th, v, w = h[-1]
-            dt = min(t - t0, 0.2)
+            dt = t - t0
+            if dt > self.max_extrapolation:
+                return None
             return x + v * math.cos(th) * dt, y + v * math.sin(th) * dt, th + w * dt
-        if t <= h[0][0]:
-            return h[0][1:4]
+        if t < h[0][0]:
+            return None
         lo, hi = 0, len(h) - 1
         while hi - lo > 1:
             mid = (lo + hi) // 2

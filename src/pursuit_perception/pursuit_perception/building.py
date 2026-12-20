@@ -66,6 +66,15 @@ class GridMap:
             return True
         return bool(self.occ[j0:j1, i0:i1].any())
 
+    def static(self, x, y, radius=0.0):
+        """Occupied OR unknown (e.g. the unseen interior of furniture) near (x, y)."""
+        i, j = self.to_cell(x, y)
+        r = int(math.ceil(radius / self.res))
+        i0, i1, j0, j1 = max(i - r, 0), min(i + r + 1, self.w), max(j - r, 0), min(j + r + 1, self.h)
+        if i0 >= i1 or j0 >= j1:
+            return True
+        return bool(self.occ[j0:j1, i0:i1].any() or self.unknown[j0:j1, i0:i1].any())
+
     def free_space_dist(self, x0, y0, x1, y1, step=None):
         """Distance along the segment until the first occupied cell (inf if clear)."""
         step = step or self.res * 0.5

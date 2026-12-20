@@ -27,16 +27,29 @@ class CameraDetector(Node):
         self.tf = Buffer()
         self.tfl = TransformListener(self.tf, self, spin_thread=True)
         self.poses = PoseHistory(self, self.tf)
-        self.depth = None
+        from collections import deque
+        self.pending = None  # RGB frame waiting for its depth frame
+        self.depths = deque(maxlen=10)  # (stamp, depth image): pair RGB with the depth of the SAME instant
         self.pub = self.create_publisher(Detection, '/person/detections/camera', 10)
         self.dbg = self.create_publisher(Image, '/camera/person_debug', 2)
-        self.create_subscription(Image, '/camera/depth_image', self.on_depth, 1)
+        self.create_subscription(Image, '/camera/depth_image', self.on_depth, 5)
         self.create_subscription(Image, '/camera/image', self.on_image, 1)
 
     def on_depth(self, msg):
-        self.depth = self.br.imgmsg_to_cv2(msg, '32FC1')
+        t = Time.from_msg(msg.header.stamp).nanoseconds * 1e-9
+        self.depths.append((t, self.br.imgmsg_to_cv2(msg, '32FC1')))
+        if self.pending is not None and abs(Time.from_msg(self.pending.header.stamp).nanoseconds * 1e-9 - t) <= 0.04:
+            img, self.pending = self.pending, None
+            self.on_image(img)
+
+    def depth_at(self, t, tol=0.04):
+        best = min(self.depths, key=lambda d: abs(d[0] - t), default=None)
+        return best[1] if best is not None and abs(best[0] - t) <= tol else None
 
     def on_image(self, msg):
+        if self.depth_at(Time.from_msg(msg.header.stamp).nanoseconds * 1e-9) is None:
+            self.pending = msg          # depth of this instant not here yet
+            return
         t_meas = Time.from_msg(msg.header.stamp).nanoseconds * 1e-9 + self.get_parameter('time_offset').value
         pose = self.poses.pose_at(t_meas, (0.073, 0.0, 0.0))
         if pose is None:
@@ -53,11 +66,12 @@ class CameraDetector(Node):
         det.sensor = 'camera'
         det.origin.x, det.origin.y = sx, sy
         found = blobs(mask, self.get_parameter('min_area').value)
+        depth = self.depth_at(Time.from_msg(msg.header.stamp).nanoseconds * 1e-9)
         for (area, bx, by, bw, bh, ucx, vcy) in found[:3]:
             b_local = -math.atan((ucx - cx) / f)
             rng = float('nan')
-            if self.depth is not None and self.depth.shape[:2] == mask.shape:
-                d = self.depth[by:by + bh, bx:bx + bw][mask[by:by + bh, bx:bx + bw] > 0]
+            if depth is not None and depth.shape[:2] == mask.shape:
+                d = depth[by:by + bh, bx:bx + bw][mask[by:by + bh, bx:bx + bw] > 0]
                 d = d[np.isfinite(d) & (d > 0.05)]
                 if d.size > 5:
                     dz = float(np.median(d))                      # planar depth to the surface

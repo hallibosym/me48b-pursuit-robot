@@ -1,5 +1,5 @@
 # ros_gz_bridge topics for the pursuit robot + security cameras
-- ros_topic_name: /clock
+- ros_topic_name: /clock_gz   # throttled to /clock by clock_throttle
   gz_topic_name: /clock
   ros_type_name: rosgraph_msgs/msg/Clock
   gz_type_name: gz.msgs.Clock

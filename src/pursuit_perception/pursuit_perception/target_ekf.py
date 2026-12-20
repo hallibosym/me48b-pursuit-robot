@@ -5,7 +5,10 @@ sensor origin (camera, LiDAR, thermal-with-range) or bearing-only (thermal witho
     h(x) = [ sqrt(dx^2 + dy^2), atan2(dy, dx) ],  dx = px - sx, dy = py - sy
 which is non-linear, hence the EKF Jacobian update. Data association: nearest candidate by
 Mahalanobis distance inside a chi-square gate. Track management: initialise from a camera or
-thermal detection with range, or from LiDAR after M consistent scans (tentative track).
+thermal detection with range (or, in the LiDAR-only filter, from M consistent scans). Because a
+LiDAR cluster carries no identity, it may only update a track that an appearance sensor
+(camera/thermal) confirmed within `identity_timeout`; after a loss the track is re-acquired only
+from a ranged appearance detection, at which the filter is restarted.
 
 Sensors can be switched off with parameters (ablation); several instances run side by side
 with different outputs so camera-only / LiDAR-only / thermal-only / fused can be compared on
@@ -43,6 +46,7 @@ class TargetEKF(Node):
         p('visible_timeout', 1.0)      # s since last update -> still "tracking"
         p('drop_timeout', 45.0)        # s without update -> drop the track entirely
         p('vel_decay_tau', 2.0)        # s, velocity decays while coasting (no updates)
+        p('identity_timeout', 4.0)     # s, LiDAR-only updates allowed this long after camera/thermal
         p('lidar_confirm', 3)          # scans needed to start a LiDAR-only track
         p('lidar_init', True)          # allow LiDAR tentative-track initialisation
         p('publish_rate', 10.0)
@@ -134,6 +138,7 @@ class TargetEKF(Node):
         self.P = np.diag([0.3**2, 0.3**2, 0.8**2, 0.8**2])
         self.t = t
         self.last_update = t
+        self.last_identity = t if sensor != 'lidar' else -1e9
         self.last_sensor = sensor
         self.tentative = []
         self.get_logger().info(f'track initialised from {sensor} at ({x:.2f}, {y:.2f})')
@@ -157,19 +162,34 @@ class TargetEKF(Node):
         if t < self.t - 0.3:       # too old relative to filter time: ignore
             return
         self.predict(max(t, self.t))
+        appearance = self.use['camera'] or self.use['thermal']
+        if d.sensor == 'lidar' and appearance and \
+                t - self.last_identity > self.get_parameter('identity_timeout').value:
+            # LiDAR alone cannot tell the person from a chair edge: without a recent camera/thermal
+            # confirmation it may not keep the track alive (otherwise it locks onto map ghosts).
+            return
+        if t - self.last_update > self.get_parameter('visible_timeout').value:
+            # Re-acquisition after a loss: the coasted state (esp. its velocity) is stale. A bearing-only
+            # update would only fix the angle and then claim "tracking" with a wrong range, so we
+            # re-acquire only from a ranged appearance detection and restart the filter at it.
+            if d.sensor in ('camera', 'thermal'):
+                self.try_init(d, t, s)
+            elif not appearance:        # LiDAR-only ablation filter: gated update as before
+                pass
+            else:
+                return
+            if d.sensor != 'lidar':
+                return
         best = None
         for zr, zb in zip(d.ranges, d.bearings):
             sig_r, sig_b = self.noise(d.sensor, zr)
             nu, S, H, d2, bonly = self.innovation(zr, zb, s, sig_r, sig_b)
             gate = CHI2_1D if bonly else CHI2_2D
-            # widen the gate when we have been coasting (re-acquisition after loss)
-            if t - self.last_update > self.get_parameter('visible_timeout').value:
-                gate *= 4.0
             if d2 < gate and (best is None or d2 < best[3]):
                 best = (nu, S, H, d2)
         if best is None:
-            # re-initialise if coasting long and a strong ranged detection appears elsewhere
-            if t - self.last_update > 3.0 and d.sensor in ('camera', 'thermal'):
+            # the person is seen somewhere else than a track that only LiDAR has confirmed lately: re-initialise
+            if d.sensor in ('camera', 'thermal') and t - self.last_identity > 1.5:
                 self.try_init(d, t, s)
             return
         nu, S, H, _ = best
@@ -181,6 +201,8 @@ class TargetEKF(Node):
         self.P = 0.5 * (self.P + self.P.T)
         self._clamp_speed()
         self.last_update = t
+        if d.sensor != 'lidar':
+            self.last_identity = t
         self.last_sensor = d.sensor
         self.n_updates[d.sensor] += 1
 
@@ -193,7 +215,9 @@ class TargetEKF(Node):
         if d.sensor in ('camera', 'thermal'):
             self.init_track(x, y, t, d.sensor)
             return
-        if not self.get_parameter('lidar_init').value:
+        # A LiDAR cluster has no identity: start tracks from it only if no appearance sensor is available
+        # (the LiDAR-only ablation filter); otherwise the camera/thermal must confirm who it is.
+        if not self.get_parameter('lidar_init').value or self.use['camera'] or self.use['thermal']:
             return
         # LiDAR: M-of-N confirmation of a candidate that stays roughly in place / moves slowly
         new = []

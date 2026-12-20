@@ -90,7 +90,7 @@ class LidarDetector(Node):
             if not (self.get_parameter('min_width').value <= width <= self.get_parameter('max_width').value):
                 continue
             sr = self.get_parameter('static_radius').value
-            static = sum(self.grid.occupied(x, y, sr) for x, y in zip(px, py)) / len(c)
+            static = sum(self.grid.static(x, y, sr) for x, y in zip(px, py)) / len(c)
             if static > self.get_parameter('static_fraction').value:
                 continue
             mx, my = float(px.mean()), float(py.mean())

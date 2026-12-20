@@ -1,0 +1,29 @@
+digraph SM {
+  rankdir=LR; nodesep=0.35; ranksep=0.55;
+  node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="#deebf7"];
+  edge [fontname="Helvetica", fontsize=8];
+  WAIT [label="WAIT_NAV", fillcolor="#f0f0f0"];
+  FOLLOW [label="FOLLOW\nNav2 goal 1.2 m behind\npredicted person", fillcolor="#c7e9c0"];
+  LK [label="LAST_KNOWN\ndrive to coasting\nEKF estimate"];
+  ROOM [label="GO_TO_ROOM\ngoal = camera-reported\nfloor position"];
+  SEARCH [label="SEARCH\nspin 360°"];
+  PATROL [label="PATROL\nnearest unvisited room"];
+  DONE [label="DONE", fillcolor="#fcbba1"];
+  FIRE [label="FIRE\n(range ≤ 3 m, LOS,\naim error ≤ 4°)", shape=octagon, fillcolor="#fee391"];
+  WAIT -> FOLLOW [label="track"];
+  WAIT -> ROOM [label="no track,\ncamera report"];
+  WAIT -> SEARCH [label="no track,\nno report"];
+  FOLLOW -> LK [label="no update > 2 s"];
+  LK -> ROOM [label="arrived / 10 s\n+ fresh report"];
+  LK -> SEARCH [label="arrived / 10 s\nno report"];
+  ROOM -> SEARCH [label="arrived"];
+  SEARCH -> ROOM [label="report far away"];
+  SEARCH -> PATROL [label="nothing found"];
+  PATROL -> ROOM [label="camera report"];
+  PATROL -> SEARCH [label="point reached"];
+  {LK ROOM SEARCH PATROL} -> FOLLOW [label="re-acquired", style=dashed, color="#1b7837"];
+  FOLLOW -> FIRE [style=dotted];
+  FIRE -> DONE [label="HIT"];
+  FIRE -> FOLLOW [label="MISS\n(2 s cooldown)"];
+  FOLLOW -> DONE [label="timeout", style=dotted];
+}

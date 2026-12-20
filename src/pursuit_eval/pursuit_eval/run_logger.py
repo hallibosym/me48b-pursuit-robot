@@ -3,6 +3,7 @@
 tracking.csv  10 Hz: ground truth, robot pose, pursuit state, every estimator's estimate + status
 events.jsonl  pursuit state transitions, shots, mission end (from /pursuit/events)
 security.csv  every security-camera report with the ground truth at that time
+detections.csv every robot-sensor detection (map frame) with the ground truth of robot and person
 A file DONE is written when the mission ends or `duration` (s after GO) elapses.
 """
 import csv
@@ -14,7 +15,9 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from std_msgs.msg import Empty, String
 
-from pursuit_msgs.msg import SecurityReport
+from rclpy.time import Time
+
+from pursuit_msgs.msg import Detection, SecurityReport
 from pursuit_perception.building import yaw_from_quat
 from pursuit_perception.common import spin
 
@@ -52,6 +55,12 @@ class RunLogger(Node):
         self.f_sec = open(os.path.join(self.out, 'security.csv'), 'w', newline='')
         self.w_sec = csv.writer(self.f_sec)
         self.w_sec.writerow(['t', 'camera', 'room', 'x', 'y', 'gt_x', 'gt_y', 'gt_room'])
+        self.f_det = open(os.path.join(self.out, 'detections.csv'), 'w', newline='')
+        self.w_det = csv.writer(self.f_det)
+        self.w_det.writerow(['t', 'stamp_age', 'sensor', 'origin_x', 'origin_y', 'range', 'bearing', 'det_x', 'det_y',
+                             'gt_x', 'gt_y', 'robot_x', 'robot_y', 'robot_yaw'])
+        for sname in ('camera', 'lidar', 'thermal'):
+            self.create_subscription(Detection, f'/person/detections/{sname}', self.on_det, 20)
         self.create_subscription(Odometry, '/person/ground_truth', lambda m: setattr(self, 'gt', m), 10)
         self.create_subscription(String, '/person/ground_truth_room', lambda m: setattr(self, 'gt_room', m.data), 10)
         self.create_subscription(Odometry, '/ground_truth/robot', lambda m: setattr(self, 'robot', m), 10)
@@ -82,6 +91,21 @@ class RunLogger(Node):
         self.w_sec.writerow([f'{self.now():.3f}', r.camera, r.room, f'{r.position.x:.3f}', f'{r.position.y:.3f}',
                              f'{g.x:.3f}' if g else '', f'{g.y:.3f}' if g else '', self.gt_room])
 
+    def on_det(self, d):
+        if self.go_t is None or self.gt is None or self.robot is None or self.finished:
+            return
+        now = self.now()
+        g = self.gt.pose.pose.position
+        rp = self.robot.pose.pose
+        age = now - Time.from_msg(d.header.stamp).nanoseconds * 1e-9
+        for r, b in zip(d.ranges, d.bearings):
+            dx = d.origin.x + r * math.cos(b) if math.isfinite(r) else float('nan')
+            dy = d.origin.y + r * math.sin(b) if math.isfinite(r) else float('nan')
+            self.w_det.writerow([f'{now - self.go_t:.2f}', f'{age:.3f}', d.sensor, f'{d.origin.x:.3f}',
+                                 f'{d.origin.y:.3f}', f'{r:.3f}', f'{b:.4f}', f'{dx:.3f}', f'{dy:.3f}',
+                                 f'{g.x:.3f}', f'{g.y:.3f}', f'{rp.position.x:.3f}', f'{rp.position.y:.3f}',
+                                 f'{yaw_from_quat(rp.orientation):.4f}'])
+
     def tick(self):
         if self.go_t is None or self.gt is None:
             return
@@ -111,7 +135,7 @@ class RunLogger(Node):
         if self.finished:
             return
         self.finished = True
-        for f in (self.f_track, self.f_ev, self.f_sec):
+        for f in (self.f_track, self.f_ev, self.f_sec, self.f_det):
             f.flush()
         with open(os.path.join(self.out, 'DONE'), 'w') as f:
             f.write('done\n')
