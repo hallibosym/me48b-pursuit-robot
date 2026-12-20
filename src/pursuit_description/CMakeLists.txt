@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.8)
+project(pursuit_description)
+find_package(ament_cmake REQUIRED)
+install(DIRECTORY config worlds models urdf maps scripts DESTINATION share/${PROJECT_NAME})
+ament_package()

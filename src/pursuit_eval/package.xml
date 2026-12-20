@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>pursuit_eval</name>
+  <version>0.1.0</version>
+  <description>Run logger and KPI analysis</description>
+  <maintainer email="team@example.com">ME48B Team</maintainer>
+  <license>MIT</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>pursuit_msgs</exec_depend>
+  <exec_depend>pursuit_perception</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>visualization_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>cv_bridge</exec_depend>
+  <exec_depend>nav2_msgs</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>ros_gz_interfaces</exec_depend>
+  <exec_depend>nav2_simple_commander</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

@@ -1,0 +1,76 @@
+"""RGB-D person detector: HSV colour segmentation + depth -> range/bearing in the map frame."""
+import math
+
+import cv2
+import numpy as np
+from cv_bridge import CvBridge
+from rclpy.node import Node
+from sensor_msgs.msg import Image
+from tf2_ros import Buffer, TransformListener
+
+from pursuit_msgs.msg import Detection
+from pursuit_perception.common import blobs, focal_from_hfov, lookup_pose2d, magenta_mask, spin
+
+
+class CameraDetector(Node):
+    def __init__(self):
+        super().__init__('camera_detector')
+        self.declare_parameter('hfov', 1.2)
+        self.declare_parameter('min_area', 25)
+        self.declare_parameter('person_radius', 0.2)
+        self.declare_parameter('max_range', 9.0)
+        self.declare_parameter('camera_frame', 'camera_link')
+        self.declare_parameter('publish_debug', True)
+        self.br = CvBridge()
+        self.tf = Buffer()
+        self.tfl = TransformListener(self.tf, self)
+        self.depth = None
+        self.pub = self.create_publisher(Detection, '/person/detections/camera', 10)
+        self.dbg = self.create_publisher(Image, '/camera/person_debug', 2)
+        self.create_subscription(Image, '/camera/depth_image', self.on_depth, 5)
+        self.create_subscription(Image, '/camera/image', self.on_image, 5)
+
+    def on_depth(self, msg):
+        self.depth = self.br.imgmsg_to_cv2(msg, '32FC1')
+
+    def on_image(self, msg):
+        pose = lookup_pose2d(self.tf, 'map', self.get_parameter('camera_frame').value, msg.header.stamp,
+                             self.get_logger())
+        if pose is None:
+            return
+        sx, sy, syaw = pose
+        img = self.br.imgmsg_to_cv2(msg, 'bgr8')
+        h, w = img.shape[:2]
+        f = focal_from_hfov(w, self.get_parameter('hfov').value)
+        cx = 0.5 * w
+        mask = magenta_mask(img)
+        det = Detection()
+        det.header.stamp = msg.header.stamp
+        det.header.frame_id = 'map'
+        det.sensor = 'camera'
+        det.origin.x, det.origin.y = sx, sy
+        found = blobs(mask, self.get_parameter('min_area').value)
+        for (area, bx, by, bw, bh, ucx, vcy) in found[:3]:
+            b_local = -math.atan((ucx - cx) / f)
+            rng = float('nan')
+            if self.depth is not None and self.depth.shape[:2] == mask.shape:
+                d = self.depth[by:by + bh, bx:bx + bw][mask[by:by + bh, bx:bx + bw] > 0]
+                d = d[np.isfinite(d) & (d > 0.05)]
+                if d.size > 5:
+                    dz = float(np.median(d))                      # planar depth to the surface
+                    rng = dz / math.cos(b_local) + self.get_parameter('person_radius').value
+            if not math.isfinite(rng) or rng > self.get_parameter('max_range').value:
+                continue
+            det.ranges.append(rng)
+            det.bearings.append(syaw + b_local)
+            det.scores.append(min(1.0, area / 400.0))
+            if self.get_parameter('publish_debug').value:
+                cv2.rectangle(img, (bx, by), (bx + bw, by + bh), (0, 255, 0), 2)
+                cv2.putText(img, f'{rng:.2f}m', (bx, max(by - 3, 10)), 0, 0.4, (0, 255, 0), 1)
+        self.pub.publish(det)
+        if self.get_parameter('publish_debug').value and self.dbg.get_subscription_count() > 0:
+            self.dbg.publish(self.br.cv2_to_imgmsg(img, 'bgr8'))
+
+
+def main():
+    spin(CameraDetector)
