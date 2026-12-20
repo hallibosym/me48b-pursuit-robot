@@ -107,7 +107,7 @@ class RunLogger(Node):
                                  f'{yaw_from_quat(rp.orientation):.4f}'])
 
     def tick(self):
-        if self.go_t is None or self.gt is None:
+        if self.finished or self.go_t is None or self.gt is None:
             return
         now = self.now()
         g = self.gt.pose.pose.position

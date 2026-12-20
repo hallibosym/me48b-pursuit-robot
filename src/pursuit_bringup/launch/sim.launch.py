@@ -23,7 +23,8 @@ def setup(context):
         urdf = f.read()
     sim_time = {'use_sim_time': True}
 
-    gz_cmd = ['gz', 'sim', '-r', world_path] if gui else ['gz', 'sim', '-r', '-s', '--headless-rendering', world_path]
+    gui_config = LaunchConfiguration('gui_config').perform(context)
+    gz_cmd = ['gz', 'sim', '-r', world_path] + (['--gui-config', gui_config] if gui_config else []) if gui else ['gz', 'sim', '-r', '-s', '--headless-rendering', world_path]
     return [
         ExecuteProcess(cmd=gz_cmd, output='screen'),
         Node(package='ros_gz_sim', executable='create', output='screen',
@@ -47,6 +48,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('world', default_value='office', description='office | office_dark | path.sdf'),
         DeclareLaunchArgument('gui', default_value='false', description='Open the Gazebo GUI'),
+        DeclareLaunchArgument('gui_config', default_value='', description='Gazebo GUI config file (optional)'),
         AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', '/opt/ros/jazzy/share'),
         AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', os.path.join(desc, 'models')),
         OpaqueFunction(function=setup),

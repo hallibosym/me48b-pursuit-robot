@@ -96,6 +96,16 @@ KPIs: tracking RMSE / coverage of the fused vs single-sensor EKFs, re-acquisitio
 time with vs without security cameras, mission success rate and time-to-hit. Results:
 [`results/kpi_tables.md`](results/kpi_tables.md).
 
+## Performance notes
+
+* Headless runs start `gz sim -s --headless-rendering` so the sensors are rendered on the GPU (EGL);
+  without the flag Gazebo silently fell back to CPU rendering and three parallel runs overloaded a
+  16-core machine.
+* Gazebo publishes `/clock` every 2 ms physics step. `pursuit_bringup/clock_throttle` (C++) republishes
+  it at 100 Hz; at 500 Hz every Python node spent ~30 % of a core on clock callbacks alone.
+* Under load, detections are only fused if the robot pose at the sensor stamp is known (no
+  extrapolation beyond 0.12 s), and the RGB image is paired with the depth image of the same stamp.
+
 ## Deviations from the proposal (honest list)
 
 * **ROS 2 Jazzy + Gazebo Harmonic** instead of Humble + Ignition Fortress: this is what the
@@ -114,6 +124,8 @@ time with vs without security cameras, mission success rate and time-to-hit. Res
 * Robot pose for sensor data is interpolated from `/odometry/filtered` + AMCL's `map→odom`
   instead of Python TF lookups at sensor stamps (those returned stale transforms → >10° errors
   while turning; see report §4).
+* **Person sprints** (1.0 m/s, faster than the robot's 0.45 m/s) were added to the person model:
+  without them the robot never lost the person and re-acquisition could not be measured.
 
 ## Team
 

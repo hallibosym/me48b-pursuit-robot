@@ -233,7 +233,7 @@ s = slide('Target EKF: constant-velocity model, gated fusion', 3,
 text(s, 0.5, 1.3, 6.4, 5.6, [
     'State x = [px, py, vx, vy] in the map frame, white-acceleration noise σa = 0.6 m/s²',
     'h(x) = [‖p − s‖, atan2(py − sy, px − sx)]: Jacobian H, Joseph-form update',
-    'Noise: camera σr = 0.08 + 0.06 r, LiDAR σr = 0.06 m, thermal σr = 0.25 r; σθ 1.5–2°',
+    'Noise: camera σr = 0.08 + 0.06 r, LiDAR σr = 0.06 m, thermal σr = 0.1 r; σθ 1.5–2°',
     'Data association: nearest candidate inside a χ² gate (99 %)',
     'Lost → coast with decaying velocity; re-acquire only from a ranged camera/thermal detection',
     'Identity rule: LiDAR (no identity) may only update a track the camera/thermal confirmed < 4 s ago',

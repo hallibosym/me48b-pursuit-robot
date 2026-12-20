@@ -26,7 +26,8 @@ class ThermalDetector(Node):
         self.declare_parameter('threshold_k', 303.0)
         self.declare_parameter('min_area', 12)
         self.declare_parameter('person_height', 1.75)
-        self.declare_parameter('camera_height', 0.145)
+        self.declare_parameter('camera_height', 0.155)   # sensor 0.145 m above base_footprint + 0.01 m ride height
+        self.declare_parameter('person_radius', 0.2)
         self.declare_parameter('camera_frame', 'camera_link')
         self.br = CvBridge()
         self.declare_parameter('time_offset', 0.0)  # s, measured sensor->pose latency
@@ -63,7 +64,9 @@ class ThermalDetector(Node):
             if v_top > 0 and v_bot < h - 1:
                 rng = f * H / max(v_bot - v_top + 1, 1)          # full silhouette visible
             elif v_bot < h - 1 and v_bot - cy > 2:
-                rng = f * hc / (v_bot - cy)                       # feet visible, head clipped
+                # feet visible, head clipped: the lowest hot pixel is the FRONT edge of the body at the
+                # floor, so add the body radius to get the distance to the body axis
+                rng = f * hc / (v_bot - cy) + self.get_parameter('person_radius').value
             if math.isfinite(rng):
                 rng = rng / math.cos(b_local)
             det.ranges.append(rng)

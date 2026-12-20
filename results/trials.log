@@ -1,6 +1,15 @@
 [slot 0] start tracking run 0
 [slot 1] start tracking run 1
 [slot 2] start tracking run 2
-[slot 0] tracking run 0: done after 251s
-[slot 1] tracking run 1: done after 251s
-[slot 2] tracking run 2: done after 268s
+[slot 0] tracking run 0: done after 269s
+[slot 1] tracking run 1: done after 284s
+[slot 2] tracking run 2: done after 281s
+[slot 0] start tracking run 3
+[slot 1] start tracking run 4
+[slot 2] start nocams run 0
+[slot 0] tracking run 3: done after 267s
+[slot 1] tracking run 4: done after 282s
+[slot 2] nocams run 0: done after 297s
+[slot 0] start nocams run 1
+[slot 1] start nocams run 2
+[slot 2] start nocams run 3

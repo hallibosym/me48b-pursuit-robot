@@ -131,7 +131,7 @@ class TargetEKF(Node):
             return 0.08 + 0.06 * rng, math.radians(1.5)     # heavy tails: partial occlusion -> depth of background
         if sensor == 'lidar':
             return 0.06, math.radians(1.5)
-        return 0.25 * rng if math.isfinite(rng) else float('nan'), math.radians(2.0)  # thermal: coarse size-based range
+        return 0.1 * rng if math.isfinite(rng) else float('nan'), math.radians(2.0)  # thermal: size-based range
 
     def init_track(self, x, y, t, sensor):
         self.x = np.array([x, y, 0.0, 0.0])

@@ -94,7 +94,7 @@ $$h(x)=\begin{bmatrix}\sqrt{(p_x-s_x)^2+(p_y-s_y)^2}\\ \operatorname{atan2}(p_y-
 non-linear, hence the EKF update with Jacobian $H=\partial h/\partial x$; thermal detections without
 a range use only the bearing row (bearing-only update). Measurement noise: camera
 $\sigma_r=0.08+0.06r$, $\sigma_\theta=1.5°$; LiDAR $\sigma_r=0.06$ m, $\sigma_\theta=1.5°$; thermal
-$\sigma_r=0.25r$, $\sigma_\theta=2°$. **Data association:** nearest candidate in Mahalanobis distance
+$\sigma_r=0.1r$, $\sigma_\theta=2°$. **Data association:** nearest candidate in Mahalanobis distance
 inside a χ² gate (99 %). **Track management:** status *tracking* if updated within the last 1 s,
 otherwise *lost* (the estimate coasts with decaying velocity, τ = 2 s); the track is dropped when the
 position σ exceeds 4 m. **Identity rule:** a LiDAR cluster carries no identity (in early runs the

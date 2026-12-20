@@ -17,6 +17,8 @@ from launch_ros.actions import Node
 ARGS = {
     'gui': ('false', 'Gazebo GUI'),
     'rviz': ('false', 'RViz'),
+    'gui_config': ('', 'Gazebo GUI config file (optional, e.g. docs/media/demo_gui.config)'),
+    'rviz_geometry': ('', 'RViz window geometry WxH+X+Y (optional, for screen recordings)'),
     'lowlight': ('false', 'low-light world (office_dark)'),
     'world': ('', 'override: world name or .sdf path'),
     'use_camera': ('true', 'fuse the RGB-D camera detector'),
@@ -49,7 +51,7 @@ def setup(context):
     world = c['world'] or ('office_dark' if b(context, 'lowlight') else 'office')
     acts = [
         IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(bring, 'launch', 'sim.launch.py')),
-                                 launch_arguments={'world': world, 'gui': c['gui']}.items()),
+                                 launch_arguments={'world': world, 'gui': c['gui'], 'gui_config': c['gui_config']}.items()),
         IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(nav2, 'launch', 'bringup_launch.py')),
                                  launch_arguments={'use_sim_time': 'true', 'slam': 'False',
                                                    'map': os.path.join(desc, 'maps', 'office.yaml'),
@@ -87,7 +89,8 @@ def setup(context):
         acts.append(Node(package='pursuit_eval', executable='run_logger', output='screen',
                          parameters=[st, {'out_dir': c['log_dir'], 'duration': float(c['duration'])}]))
     if b(context, 'rviz'):
-        acts.append(Node(package='rviz2', executable='rviz2', arguments=['-d', os.path.join(bring, 'rviz', 'pursuit.rviz')],
+        acts.append(Node(package='rviz2', executable='rviz2', arguments=['-d', os.path.join(bring, 'rviz', 'pursuit.rviz')] +
+                         (['-geometry', c['rviz_geometry']] if c['rviz_geometry'] else []),
                          parameters=[st]))
     return acts
 
