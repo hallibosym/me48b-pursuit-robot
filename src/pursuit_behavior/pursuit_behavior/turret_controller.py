@@ -8,7 +8,7 @@ from std_msgs.msg import Float64, String
 from tf2_ros import Buffer, TransformListener
 
 from pursuit_perception.building import wrap
-from pursuit_perception.common import lookup_pose2d, spin
+from pursuit_perception.common import PoseHistory, spin
 
 
 class TurretController(Node):
@@ -19,7 +19,8 @@ class TurretController(Node):
         self.declare_parameter('projectile_speed', 8.0)  # m/s (foam dart / water jet)
         self.declare_parameter('rate', 20.0)
         self.tf = Buffer()
-        self.tfl = TransformListener(self.tf, self)
+        self.tfl = TransformListener(self.tf, self, spin_thread=True)
+        self.poses = PoseHistory(self, self.tf)
         self.est = None
         self.status = 'none'
         self.joints = {}
@@ -39,7 +40,7 @@ class TurretController(Node):
         pan_des, tilt_des = 0.0, 0.0
         have = self.est is not None and self.status != 'none'
         if have:
-            pose = lookup_pose2d(self.tf, 'map', 'turret_base', self.est.header.stamp, None, timeout=0.05)
+            pose = self.poses.now_pose((-0.064, 0.0, 0.0))
             if pose is None:
                 return
             tx, ty, tyaw = pose

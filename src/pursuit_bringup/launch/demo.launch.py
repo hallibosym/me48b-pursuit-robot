@@ -18,11 +18,13 @@ ARGS = {
     'gui': ('false', 'Gazebo GUI'),
     'rviz': ('false', 'RViz'),
     'lowlight': ('false', 'low-light world (office_dark)'),
+    'world': ('', 'override: world name or .sdf path'),
     'use_camera': ('true', 'fuse the RGB-D camera detector'),
     'use_lidar': ('true', 'fuse the LiDAR cluster detector'),
     'use_thermal': ('true', 'fuse the thermal detector'),
     'use_security': ('true', 'use the building security cameras for re-acquisition'),
     'fire': ('true', 'allow firing the turret'),
+    'manager': ('true', 'run the pursuit state machine (false = robot stays still, for sensor tests)'),
     'shadow_ekfs': ('true', 'run single-sensor EKFs alongside (offline ablation)'),
     'person_mode': ('random', 'random | scripted | static'),
     'person_start': ('', 'start node of the person (building.yaml person_graph)'),
@@ -44,7 +46,7 @@ def setup(context):
     nav2 = get_package_share_directory('nav2_bringup')
     c = context.launch_configurations
     st = {'use_sim_time': True}
-    world = 'office_dark' if b(context, 'lowlight') else 'office'
+    world = c['world'] or ('office_dark' if b(context, 'lowlight') else 'office')
     acts = [
         IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(bring, 'launch', 'sim.launch.py')),
                                  launch_arguments={'world': world, 'gui': c['gui']}.items()),
@@ -61,9 +63,6 @@ def setup(context):
              parameters=[st, {'use_camera': b(context, 'use_camera'), 'use_lidar': b(context, 'use_lidar'),
                               'use_thermal': b(context, 'use_thermal')}]),
         # ---- behaviour
-        Node(package='pursuit_behavior', executable='pursuit_manager', output='screen',
-             parameters=[st, {'use_security': b(context, 'use_security'), 'fire_enabled': b(context, 'fire'),
-                              'mission_timeout': float(c['mission_timeout'])}]),
         Node(package='pursuit_behavior', executable='turret_controller', parameters=[st]),
         # ---- simulation-side helpers (person actor + shot referee)
         Node(package='pursuit_behavior', executable='person_mover', output='screen',
@@ -71,6 +70,10 @@ def setup(context):
                               'speed': float(c['person_speed'])}]),
         Node(package='pursuit_behavior', executable='shot_referee', output='screen', parameters=[st]),
     ]
+    if b(context, 'manager'):
+        acts.append(Node(package='pursuit_behavior', executable='pursuit_manager', output='screen',
+                         parameters=[st, {'use_security': b(context, 'use_security'), 'fire_enabled': b(context, 'fire'),
+                                          'mission_timeout': float(c['mission_timeout'])}]))
     if b(context, 'use_security'):
         acts.append(Node(package='pursuit_perception', executable='security_monitor', parameters=[st]))
     if b(context, 'shadow_ekfs'):

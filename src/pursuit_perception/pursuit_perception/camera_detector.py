@@ -5,11 +5,12 @@ import cv2
 import numpy as np
 from cv_bridge import CvBridge
 from rclpy.node import Node
+from rclpy.time import Time
 from sensor_msgs.msg import Image
 from tf2_ros import Buffer, TransformListener
 
 from pursuit_msgs.msg import Detection
-from pursuit_perception.common import blobs, focal_from_hfov, lookup_pose2d, magenta_mask, spin
+from pursuit_perception.common import PoseHistory, blobs, focal_from_hfov, magenta_mask, spin
 
 
 class CameraDetector(Node):
@@ -22,20 +23,22 @@ class CameraDetector(Node):
         self.declare_parameter('camera_frame', 'camera_link')
         self.declare_parameter('publish_debug', True)
         self.br = CvBridge()
+        self.declare_parameter('time_offset', 0.0)  # s, measured sensor->pose latency
         self.tf = Buffer()
-        self.tfl = TransformListener(self.tf, self)
+        self.tfl = TransformListener(self.tf, self, spin_thread=True)
+        self.poses = PoseHistory(self, self.tf)
         self.depth = None
         self.pub = self.create_publisher(Detection, '/person/detections/camera', 10)
         self.dbg = self.create_publisher(Image, '/camera/person_debug', 2)
-        self.create_subscription(Image, '/camera/depth_image', self.on_depth, 5)
-        self.create_subscription(Image, '/camera/image', self.on_image, 5)
+        self.create_subscription(Image, '/camera/depth_image', self.on_depth, 1)
+        self.create_subscription(Image, '/camera/image', self.on_image, 1)
 
     def on_depth(self, msg):
         self.depth = self.br.imgmsg_to_cv2(msg, '32FC1')
 
     def on_image(self, msg):
-        pose = lookup_pose2d(self.tf, 'map', self.get_parameter('camera_frame').value, msg.header.stamp,
-                             self.get_logger())
+        t_meas = Time.from_msg(msg.header.stamp).nanoseconds * 1e-9 + self.get_parameter('time_offset').value
+        pose = self.poses.pose_at(t_meas, (0.073, 0.0, 0.0))
         if pose is None:
             return
         sx, sy, syaw = pose

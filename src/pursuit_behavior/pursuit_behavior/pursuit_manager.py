@@ -28,7 +28,7 @@ from visualization_msgs.msg import Marker
 
 from pursuit_msgs.msg import SecurityReport, ShotResult
 from pursuit_perception.building import GridMap, load_building, room_center, room_of
-from pursuit_perception.common import lookup_pose2d, spin
+from pursuit_perception.common import PoseHistory, spin
 
 
 class PursuitManager(Node):
@@ -53,7 +53,8 @@ class PursuitManager(Node):
         g = self.get_parameter
         self.b = load_building()
         self.tf = Buffer()
-        self.tfl = TransformListener(self.tf, self)
+        self.tfl = TransformListener(self.tf, self, spin_thread=True)
+        self.poses = PoseHistory(self, self.tf)
         self.grid = None
         self.est = None
         self.status = 'none'
@@ -119,7 +120,7 @@ class PursuitManager(Node):
         self.event('state', old=old, new=s, why=why)
 
     def robot_pose(self):
-        return lookup_pose2d(self.tf, 'map', 'base_footprint', self.get_clock().now().to_msg(), None, 0.05)
+        return self.poses.now_pose()
 
     def on_report(self, r):
         self.reports.append((self.now(), r))

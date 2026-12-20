@@ -5,6 +5,7 @@ import math
 import numpy as np
 from nav_msgs.msg import OccupancyGrid
 from rclpy.node import Node
+from rclpy.time import Time
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import LaserScan
 from tf2_ros import Buffer, TransformListener
@@ -12,7 +13,7 @@ from visualization_msgs.msg import Marker, MarkerArray
 
 from pursuit_msgs.msg import Detection
 from pursuit_perception.building import GridMap
-from pursuit_perception.common import lookup_pose2d, spin
+from pursuit_perception.common import PoseHistory, spin
 
 
 class LidarDetector(Node):
@@ -26,13 +27,15 @@ class LidarDetector(Node):
         self.declare_parameter('static_radius', 0.12)
         self.declare_parameter('static_fraction', 0.3)
         self.declare_parameter('person_radius', 0.2)
+        self.declare_parameter('time_offset', 0.0)  # s, measured sensor->pose latency
         self.tf = Buffer()
-        self.tfl = TransformListener(self.tf, self)
+        self.tfl = TransformListener(self.tf, self, spin_thread=True)
+        self.poses = PoseHistory(self, self.tf)
         self.grid = None
         qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                          reliability=ReliabilityPolicy.RELIABLE)
         self.create_subscription(OccupancyGrid, '/map', self.on_map, qos)
-        self.create_subscription(LaserScan, '/scan', self.on_scan, 5)
+        self.create_subscription(LaserScan, '/scan', self.on_scan, 1)
         self.pub = self.create_publisher(Detection, '/person/detections/lidar', 10)
         self.mk = self.create_publisher(MarkerArray, '/person/lidar_candidates', 2)
 
@@ -43,8 +46,8 @@ class LidarDetector(Node):
     def on_scan(self, scan):
         if self.grid is None:
             return
-        pose = lookup_pose2d(self.tf, 'map', scan.header.frame_id or 'base_scan', scan.header.stamp,
-                             self.get_logger())
+        t_meas = Time.from_msg(scan.header.stamp).nanoseconds * 1e-9 + self.get_parameter('time_offset').value
+        pose = self.poses.pose_at(t_meas, (-0.064, 0.0, 0.0))
         if pose is None:
             return
         sx, sy, syaw = pose
