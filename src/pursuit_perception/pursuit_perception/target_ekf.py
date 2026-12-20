@@ -46,6 +46,8 @@ class TargetEKF(Node):
         p('lidar_confirm', 3)          # scans needed to start a LiDAR-only track
         p('lidar_init', True)          # allow LiDAR tentative-track initialisation
         p('publish_rate', 10.0)
+        p('max_speed', 2.0)            # physical limit of a walking/running person [m/s]
+        p('max_pos_std', 4.0)          # drop the track when the position std exceeds this [m]
         g = lambda n: self.get_parameter(n).value  # noqa: E731
         self.use = {'camera': g('use_camera'), 'lidar': g('use_lidar'), 'thermal': g('use_thermal')}
         self.x = None
@@ -78,6 +80,12 @@ class TargetEKF(Node):
         else:
             self._predict_step(dt)
         self.t = t
+
+    def _clamp_speed(self):
+        v = math.hypot(self.x[2], self.x[3])
+        vmax = self.get_parameter('max_speed').value
+        if v > vmax:
+            self.x[2:] *= vmax / v
 
     def _predict_step(self, dt):
         F = np.eye(4)
@@ -140,6 +148,9 @@ class TargetEKF(Node):
                 t - self.last_update > self.get_parameter('drop_timeout').value:
             self.get_logger().info('track dropped (no updates)')
             self.x = None
+        if self.x is not None and math.sqrt(max(self.P[0, 0], self.P[1, 1])) > self.get_parameter('max_pos_std').value:
+            self.get_logger().info('track dropped (uncertainty too large)')
+            self.x = None
         if self.x is None:
             self.try_init(d, t, s)
             return
@@ -164,8 +175,11 @@ class TargetEKF(Node):
         nu, S, H, _ = best
         K = self.P @ H.T @ np.linalg.inv(S)
         self.x = self.x + K @ nu
-        self.P = (np.eye(4) - K @ H) @ self.P
+        R = S - H @ self.P @ H.T
+        IKH = np.eye(4) - K @ H
+        self.P = IKH @ self.P @ IKH.T + K @ R @ K.T          # Joseph form (numerically stable)
         self.P = 0.5 * (self.P + self.P.T)
+        self._clamp_speed()
         self.last_update = t
         self.last_sensor = d.sensor
         self.n_updates[d.sensor] += 1

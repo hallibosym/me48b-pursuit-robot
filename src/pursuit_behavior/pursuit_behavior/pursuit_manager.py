@@ -313,14 +313,18 @@ class PursuitManager(Node):
 
     def do_last_known(self, now, rp):
         elapsed = now - self.state_t
-        if self.est is not None and self.status == 'lost' and elapsed < 100:
-            p = self.est.pose.pose.position
-            gx, gy = self.free_goal(p.x, p.y)
-            if self.goal_kind != 'last_known':
+        if self.goal_kind != 'last_known':
+            if self.est is not None and self.status == 'lost' and elapsed < 100:
+                p = self.est.pose.pose.position
+                gx, gy = self.free_goal(p.x, p.y)
                 self.send_goal(gx, gy, math.atan2(gy - rp[1], gx - rp[0]), 'last_known')
-            arrived = self.goal_kind == 'last_known' and self.goal_done
-            if not arrived and elapsed < self.get_parameter('last_known_timeout').value:
                 return
+            self.cancel_nav()
+            self.after_search_failed(rp, 'no usable last-known position')
+            return
+        # keep driving to the last-known position (even if the EKF dropped the track meanwhile)
+        if not self.goal_done and elapsed < self.get_parameter('last_known_timeout').value:
+            return
         self.cancel_nav()
         self.after_search_failed(rp, 'last-known position reached')
 
