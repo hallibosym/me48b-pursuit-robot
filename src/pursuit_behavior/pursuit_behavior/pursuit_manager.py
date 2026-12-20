@@ -45,6 +45,7 @@ class PursuitManager(Node):
         p('use_security', True)
         p('fire_enabled', True)
         p('engage_range', 3.0)
+        p('min_engage_range', 0.6)      # never fire at a person (almost) touching the robot
         p('aim_tolerance_deg', 4.0)
         p('fire_cooldown', 2.0)
         p('stop_on_hit', True)
@@ -298,7 +299,7 @@ class PursuitManager(Node):
     def try_fire(self, now, rp, dist):
         if not self.get_parameter('fire_enabled').value or self.grid is None:
             return
-        if dist > self.get_parameter('engage_range').value:
+        if not self.get_parameter('min_engage_range').value <= dist <= self.get_parameter('engage_range').value:
             return
         if now - self.last_fire < self.get_parameter('fire_cooldown').value:
             return

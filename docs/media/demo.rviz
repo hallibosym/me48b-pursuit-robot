@@ -1,0 +1,91 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: Map
+      Topic: {Value: /map, Durability Policy: Transient Local}
+      Enabled: true
+    - Class: rviz_default_plugins/Map
+      Name: LocalCostmap
+      Topic: {Value: /local_costmap/costmap}
+      Color Scheme: costmap
+      Alpha: 0.4
+      Enabled: true
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Description Topic: {Value: /robot_description}
+      Enabled: true
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: false
+    - Class: rviz_default_plugins/LaserScan
+      Name: Scan
+      Topic: {Value: /scan, Reliability Policy: Best Effort}
+      Size (m): 0.05
+      Color Transformer: FlatColor
+      Color: 255; 0; 0
+      Enabled: true
+    - Class: rviz_default_plugins/Odometry
+      Name: PersonEstimate (EKF)
+      Topic: {Value: /person/estimate}
+      Keep: 1
+      Shape: {Value: Arrow, Color: 0; 255; 0, Shaft Length: 0.5}
+      Covariance: {Value: true, Position: {Value: true, Color: 0; 255; 0, Alpha: 0.4, Scale: 2}, Orientation: {Value: false}}
+      Enabled: true
+    - Class: rviz_default_plugins/Odometry
+      Name: PersonGroundTruth
+      Topic: {Value: /person/ground_truth}
+      Keep: 1
+      Shape: {Value: Arrow, Color: 255; 0; 255, Shaft Length: 0.5}
+      Covariance: {Value: false}
+      Enabled: true
+    - Class: rviz_default_plugins/MarkerArray
+      Name: LidarCandidates
+      Topic: {Value: /person/lidar_candidates}
+      Enabled: true
+    - Class: rviz_default_plugins/Marker
+      Name: PursuitGoal
+      Topic: {Value: /pursuit/goal_marker}
+      Enabled: true
+    - Class: rviz_default_plugins/Marker
+      Name: Shot
+      Topic: {Value: /turret/shot_marker}
+      Enabled: true
+    - Class: rviz_default_plugins/Path
+      Name: Plan
+      Topic: {Value: /plan}
+      Color: 0; 120; 255
+      Enabled: true
+    - Class: rviz_default_plugins/Image
+      Name: CameraDetections
+      Topic: {Value: /camera/person_debug}
+      Enabled: true
+    - Class: rviz_default_plugins/Image
+      Name: Thermal
+      Topic: {Value: /thermal/person_debug}
+      Enabled: true
+  Enabled: true
+  Global Options:
+    Fixed Frame: map
+    Background Color: 48; 48; 48
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/SetInitialPose
+      Topic: {Value: /initialpose}
+    - Class: rviz_default_plugins/SetGoal
+      Topic: {Value: /goal_pose}
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 46
+      X: 0
+      Y: 0
+    Saved: ~
+Window Geometry:
+  Width: 1180
+  Height: 1080

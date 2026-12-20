@@ -79,6 +79,8 @@ class RunLogger(Node):
     def on_go(self, _):
         if self.go_t is None:
             self.go_t = self.now()
+            # record GO ourselves too: the manager's own 'go' event can be published before we subscribed
+            self.f_ev.write(json.dumps({'event': 'go_logger', 't': self.go_t}) + '\n')
 
     def on_event(self, m):
         self.f_ev.write(m.data + '\n')

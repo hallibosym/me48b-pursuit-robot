@@ -4,10 +4,55 @@
 
 | experiment | estimator | RMSE [m] | median [m] | p95 [m] | coverage [% of time] | runs |
 |---|---|---|---|---|---|---|
-| tracking | fused | 0.217 ± 0.009 | 0.115 | 0.335 | 67.7 ± 1.9 | 3 |
-| tracking | camera | 0.181 ± 0.009 | 0.111 | 0.339 | 62.1 ± 3.9 | 3 |
-| tracking | lidar | 1.367 ± 0.280 | 0.111 | 2.383 | 59.2 ± 5.2 | 3 |
-| tracking | thermal | 0.446 ± 0.019 | 0.407 | 0.708 | 61.8 ± 4.1 | 3 |
+| lowlight | fused | 0.216 ± 0.034 | 0.100 | 0.255 | 66.3 ± 18.4 | 5 |
+| lowlight | camera | nan ± 0.000 | nan | nan | 0.0 ± 0.0 | 5 |
+| lowlight | lidar | 1.016 ± 0.330 | 0.099 | 0.956 | 60.8 ± 17.3 | 5 |
+| lowlight | thermal | 0.245 ± 0.037 | 0.146 | 0.422 | 57.6 ± 18.1 | 5 |
+| mission | fused | 0.159 ± 0.086 | 0.108 | 0.198 | 33.9 ± 16.9 | 5 |
+| mission | camera | 0.122 ± 0.037 | 0.105 | 0.184 | 32.7 ± 15.5 | 5 |
+| mission | lidar | 0.242 ± 0.249 | 0.106 | 0.653 | 39.4 ± 11.3 | 5 |
+| mission | thermal | 0.270 ± 0.117 | 0.202 | 0.427 | 33.6 ± 17.3 | 5 |
+| mission_nocams | fused | 0.678 ± 0.424 | 0.147 | 1.545 | 28.7 ± 16.7 | 5 |
+| mission_nocams | camera | 0.434 ± 0.457 | 0.143 | 1.190 | 25.1 ± 12.3 | 5 |
+| mission_nocams | lidar | 1.009 ± 1.578 | 0.127 | 2.023 | 36.5 ± 14.2 | 5 |
+| mission_nocams | thermal | 0.668 ± 0.451 | 0.215 | 1.506 | 28.0 ± 17.1 | 5 |
+| nocams | fused | 0.207 ± 0.011 | 0.097 | 0.303 | 57.4 ± 16.4 | 5 |
+| nocams | camera | 0.188 ± 0.010 | 0.094 | 0.353 | 53.0 ± 15.9 | 5 |
+| nocams | lidar | 1.227 ± 0.509 | 0.099 | 2.233 | 56.7 ± 17.1 | 5 |
+| nocams | thermal | 0.234 ± 0.016 | 0.144 | 0.392 | 53.3 ± 16.0 | 5 |
+| tracking | fused | 0.249 ± 0.016 | 0.101 | 0.362 | 67.4 ± 3.7 | 5 |
+| tracking | camera | 0.205 ± 0.011 | 0.104 | 0.368 | 61.2 ± 3.8 | 5 |
+| tracking | lidar | 1.355 ± 0.432 | 0.103 | 1.399 | 64.2 ± 8.6 | 5 |
+| tracking | thermal | 0.249 ± 0.018 | 0.153 | 0.458 | 61.3 ± 3.3 | 5 |
+
+## What fusion adds over the camera (all runs pooled)
+
+| experiment | time both track [%] | RMSE fused / camera there [m] | time only fused tracks [%] | fused RMSE there [m] | fused median there [m] |
+|---|---|---|---|---|---|
+| lowlight | 0.0 | nan / nan | 66.3 | 0.225 | 0.102 |
+| mission | 30.6 | 0.156 / 0.140 | 1.3 | 0.757 | 0.287 |
+| mission_nocams | 21.5 | 0.741 / 0.746 | 2.6 | 1.104 | 0.498 |
+| nocams | 52.8 | 0.202 / 0.183 | 4.5 | 0.276 | 0.111 |
+| tracking | 60.8 | 0.234 / 0.198 | 6.6 | 0.364 | 0.095 |
+
+## Raw detector accuracy (every detection vs. ground truth)
+
+| experiment | sensor | detections | median error [m] | p95 [m] | > 1 m (false/ghost) |
+|---|---|---|---|---|---|
+| lowlight | lidar | 9308 | 0.09 | 0.19 | 2.5 % |
+| lowlight | thermal | 6246 | 0.13 | 0.28 | 0.1 % |
+| mission | camera | 396 | 0.08 | 0.22 | 0.0 % |
+| mission | lidar | 518 | 0.09 | 0.26 | 4.2 % |
+| mission | thermal | 402 | 0.17 | 0.41 | 1.0 % |
+| mission_nocams | camera | 392 | 0.12 | 0.25 | 0.0 % |
+| mission_nocams | lidar | 646 | 0.10 | 6.47 | 6.0 % |
+| mission_nocams | thermal | 428 | 0.17 | 0.39 | 0.7 % |
+| nocams | camera | 5934 | 0.08 | 0.18 | 0.0 % |
+| nocams | lidar | 9061 | 0.09 | 0.20 | 3.3 % |
+| nocams | thermal | 5774 | 0.13 | 0.28 | 0.0 % |
+| tracking | camera | 6856 | 0.08 | 0.19 | 0.0 % |
+| tracking | lidar | 11283 | 0.09 | 0.24 | 4.4 % |
+| tracking | thermal | 6634 | 0.13 | 0.30 | 0.1 % |
 
 ## Re-acquisition after losing the person (FOLLOW -> ... -> FOLLOW)
 
@@ -15,15 +60,21 @@ Success = re-acquired within 90 s. Losses still open at the end of a run with le
 
 | experiment | losses | success rate | mean time [s] | median time [s] | max [s] | long losses (>5 s) | median time long [s] |
 |---|---|---|---|---|---|---|---|
-| tracking | 20 | 100 % | 10.3 | 9.9 | 20.8 | 17 (100 % ok) | 10.2 |
+| lowlight | 27 | 93 % | 5.0 | 2.8 | 20.8 | 11 (82 % ok) | 10.0 |
+| mission_nocams | 3 | 100 % | 16.2 | 10.8 | 27.2 | 3 (100 % ok) | 10.8 |
+| nocams | 33 | 94 % | 6.1 | 5.2 | 22.4 | 18 (89 % ok) | 8.6 |
+| tracking | 39 | 100 % | 8.2 | 7.0 | 22.4 | 24 (100 % ok) | 10.1 |
 
 ## Mission (find, follow and tag)
 
 | experiment | runs | success | time-to-hit mean ± std [s] | first contact [s] | shots / hits |
 |---|---|---|---|---|---|
+| mission | 5 | 5/5 (100 %) | 22.6 ± 11.1 | 17.8 | 5 / 5 |
+| mission_nocams | 5 | 5/5 (100 %) | 37.5 ± 18.7 | 22.9 | 6 / 5 |
 
 ## Security-camera reports
 
 | experiment | reports | room correct | median position error [m] |
 |---|---|---|---|
-| tracking | 4178 | 98.9 % | 0.14 |
+| mission | 691 | 95.9 % | 0.15 |
+| tracking | 7648 | 98.6 % | 0.14 |

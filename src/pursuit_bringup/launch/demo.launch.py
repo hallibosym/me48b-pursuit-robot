@@ -18,7 +18,8 @@ ARGS = {
     'gui': ('false', 'Gazebo GUI'),
     'rviz': ('false', 'RViz'),
     'gui_config': ('', 'Gazebo GUI config file (optional, e.g. docs/media/demo_gui.config)'),
-    'rviz_geometry': ('', 'RViz window geometry WxH+X+Y (optional, for screen recordings)'),
+    'rviz_config': ('', 'RViz config file (default: pursuit_bringup/rviz/pursuit.rviz)'),
+    'rviz_display': ('', 'X display for RViz only, e.g. :6 (screen recordings); default: inherit'),
     'lowlight': ('false', 'low-light world (office_dark)'),
     'world': ('', 'override: world name or .sdf path'),
     'use_camera': ('true', 'fuse the RGB-D camera detector'),
@@ -89,8 +90,9 @@ def setup(context):
         acts.append(Node(package='pursuit_eval', executable='run_logger', output='screen',
                          parameters=[st, {'out_dir': c['log_dir'], 'duration': float(c['duration'])}]))
     if b(context, 'rviz'):
-        acts.append(Node(package='rviz2', executable='rviz2', arguments=['-d', os.path.join(bring, 'rviz', 'pursuit.rviz')] +
-                         (['-geometry', c['rviz_geometry']] if c['rviz_geometry'] else []),
+        acts.append(Node(package='rviz2', executable='rviz2',
+                         arguments=['-d', c['rviz_config'] or os.path.join(bring, 'rviz', 'pursuit.rviz')],
+                         additional_env={'DISPLAY': c['rviz_display']} if c['rviz_display'] else None,
                          parameters=[st]))
     return acts
 

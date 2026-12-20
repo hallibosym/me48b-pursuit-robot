@@ -83,7 +83,9 @@ class ShotReferee(Node):
             res.hit, res.reason = False, f'ray misses body by {miss - self.r_person:.2f} m'
         else:
             z = pz + math.tan(el) * hit_t
-            if hit_t > maxr:
+            if hit_t < 0.1:
+                res.hit, res.reason = False, 'muzzle inside/at the body (person too close)'
+            elif hit_t > maxr:
                 res.hit, res.reason = False, f'out of range ({hit_t:.2f} m)'
             elif hit_t > wall:
                 res.hit, res.reason = False, f'blocked by wall at {wall:.2f} m'

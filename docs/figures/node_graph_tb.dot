@@ -1,0 +1,58 @@
+digraph G {
+  rankdir=TB; splines=true; nodesep=0.15; ranksep=0.3; ratio=0.5; newrank=true;
+  node [fontname="Helvetica", fontsize=17, shape=box, style="rounded,filled", fillcolor="#c7e9c0"];
+  edge [fontname="Helvetica", fontsize=13, color="#555555"];
+  subgraph cluster_sim { label="Gazebo Harmonic (simulation)"; fontname="Helvetica"; fontsize=16; style="dashed";
+    gz [label="gz sim\noffice world\n(pursuit_bot, person,\n4 security cameras)", fillcolor="#deebf7"];
+    person_mover [label="person_mover\n(simulated person)", fillcolor="#fde0dd"];
+    shot_referee [label="shot_referee\n(ray-cast hit check)", fillcolor="#fde0dd"];
+  }
+  bridge [label="ros_gz_bridge", fillcolor="#deebf7"];
+  subgraph cluster_loc { label="Localization & navigation (standard)"; fontname="Helvetica"; fontsize=16; style="dashed";
+    rl [label="robot_localization\nEKF (odom+IMU)", fillcolor="#deebf7"];
+    amcl [label="map_server + AMCL", fillcolor="#deebf7"];
+    nav2 [label="Nav2\n(planner, MPPI controller,\nbehaviors)", fillcolor="#deebf7"];
+  }
+  subgraph cluster_perc { label="pursuit_perception"; fontname="Helvetica"; fontsize=16; style="dashed";
+    cam [label="camera_detector\n(HSV + depth)"];
+    lid [label="lidar_detector\n(clusters ∉ map)"];
+    thr [label="thermal_detector\n(T > 303 K)"];
+    ekf [label="target_ekf\n(CV-EKF, gating)"];
+    sec [label="security_monitor\n(floor back-projection)"];
+    shadow [label="shadow EKFs\n(cam / lidar / thermal only)", fillcolor="#e5f5e0"];
+  }
+  subgraph cluster_beh { label="pursuit_behavior"; fontname="Helvetica"; fontsize=16; style="dashed";
+    mgr [label="pursuit_manager\n(state machine)"];
+    tur [label="turret_controller"];
+  }
+  logger [label="run_logger\n(KPI logs)", fillcolor="#fff7bc"];
+
+  gz -> bridge [label="scan, RGB-D, thermal,\nodom, imu, joint_states,\nsecurity images"];
+  person_mover -> gz [label="set_pose srv"];
+  bridge -> rl [label="/odom /imu"];
+  rl -> amcl [label="odom→base TF"];
+  bridge -> amcl [label="/scan"];
+  bridge -> cam [label="/camera/image\n/camera/depth_image"];
+  bridge -> lid [label="/scan"];
+  bridge -> thr [label="/thermal/image"];
+  bridge -> sec [label="/security/*/image"];
+  amcl -> lid [label="/map"];
+  rl -> cam [label="/odometry/filtered\n(pose history)"];
+  cam -> ekf [label="/person/detections/camera"];
+  lid -> ekf [label="/person/detections/lidar"];
+  thr -> ekf [label="/person/detections/thermal"];
+  cam -> shadow; lid -> shadow; thr -> shadow;
+  ekf -> mgr [label="/person/estimate\n/person/track_status"];
+  sec -> mgr [label="/security/reports"];
+  ekf -> tur [label="/person/estimate"];
+  tur -> bridge [label="/turret/pan_cmd, tilt_cmd"];
+  tur -> mgr [label="/turret/aim_error"];
+  mgr -> nav2 [label="NavigateToPose / Spin\n(actions)"];
+  nav2 -> bridge [label="/cmd_vel"];
+  mgr -> shot_referee [label="/turret/fire"];
+  shot_referee -> mgr [label="/turret/shot_result"];
+  person_mover -> shot_referee [label="/person/ground_truth"];
+  person_mover -> logger [label="ground truth"];
+  ekf -> logger; shadow -> logger; mgr -> logger [label="/pursuit/events"];
+  mgr -> person_mover [label="/pursuit/go"];
+}

@@ -66,25 +66,26 @@ count = [0]
 
 
 def text(slide, x, y, w, h, lines, size=18, color=GREY, bold=False, align=PP_ALIGN.LEFT, bullet=False):
+    """Text box. lines: str or list; an item (1, 'text') is a sub-point (smaller, dash)."""
     tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     tf = tb.text_frame
     tf.word_wrap = True
     for i, ln in enumerate(lines if isinstance(lines, list) else [lines]):
-        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         lvl = 0
         if isinstance(ln, tuple):
             lvl, ln = ln
-        p.text = ('•  ' if bullet and lvl == 0 else '–  ' if bullet else '') + ln
-        p.level = 0
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        prefix = '–  ' if lvl else ('•  ' if bullet else '')
+        p.text = prefix + ln
         p.alignment = align
         p.space_after = Pt(6)
-        for r in p.runs:
-            r.font.size = Pt(size - 3 * lvl)
-            r.font.color.rgb = color
-            r.font.bold = bold
         if lvl:
-            p.runs[0].font.size = Pt(size - 3)
-            tb.text_frame.paragraphs[-1].left_indent = Inches(0.4)
+            p.left_indent = Inches(0.35)
+        for r in p.runs:
+            r.font.name = 'Arial'
+            r.font.size = Pt(size - 2 * lvl)
+            r.font.color.rgb = color if not lvl else GREY
+            r.font.bold = bold and not lvl
     return tb
 
 
@@ -118,8 +119,9 @@ def table(s, x, y, w, rows, col_w=None, size=13, highlight_rows=()):
     for i, row in enumerate(rows):
         for j, v in enumerate(row):
             c = t.cell(i, j)
-            c.text = str(v)
+            c.text = str(v) if str(v) else ' '
             p = c.text_frame.paragraphs[0]
+            p.runs[0].font.name = 'Arial'
             p.runs[0].font.size = Pt(size)
             p.runs[0].font.bold = i == 0 or i in highlight_rows
             p.runs[0].font.color.rgb = RGBColor(255, 255, 255) if i == 0 else GREY
@@ -136,7 +138,7 @@ bg.fill.solid()
 bg.fill.fore_color.rgb = NAVY
 bg.line.fill.background()
 text(s, 0.8, 2.0, 11.7, 1.6, 'Multi-Sensor Person Tracking and Pursuit Robot\nwith Building-Wide Camera Assistance',
-     size=38, color=RGBColor(255, 255, 255), bold=True)
+     size=34, color=RGBColor(255, 255, 255), bold=True)
 text(s, 0.8, 4.1, 11.7, 0.6, 'ME 48B Introduction to Mobile Robotics: term project', size=20,
      color=RGBColor(0xF4, 0xA2, 0x61))
 text(s, 0.8, 4.9, 11.7, 1.0, '[Member 1]  ·  [Member 2]  ·  [Member 3]  ·  [Member 4]\nBoğaziçi University · 22 December 2026',
@@ -155,7 +157,7 @@ text(s, 0.5, 1.3, 6.2, 5.5, [
     'Fully simulated: Gazebo Harmonic + ROS 2 Jazzy + Nav2; ground truth used only for scoring',
 ], size=19, bullet=True)
 pic(s, os.path.join(FIG, 'camera_views.png'), 6.9, 1.4, w=6.0)
-text(s, 6.9, 5.55, 6.0, 0.8, 'Top: robot RGB, depth, thermal. Bottom: three of the four security cameras.', size=12)
+text(s, 6.9, 4.45, 6.0, 0.8, 'Top: robot RGB, depth, thermal. Bottom: three of the four security cameras.', size=12)
 
 s = slide('What we measure: KPIs and protocol', 1,
           'Stress that every KPI is measured against simulator ground truth, on repeated seeded runs, and that the '
@@ -201,14 +203,12 @@ text(s, 6.4, 1.3, 6.5, 5.5, [
 ], size=17, bullet=True)
 
 s = slide('ROS 2 architecture', 2,
-          'Walk the data flow left to right: bridge → detectors → EKF → manager → Nav2 / turret. Red nodes are the only '
-          'ones that see ground truth: they live on the simulation side.')
-pic(s, os.path.join(FIG, 'node_graph.png'), 0.3, 1.25, w=12.7)
-text(s, 0.5, 4.35, 12.3, 2.5, [
-    'Standard: ros_gz_bridge, robot_localization (odom + IMU), map_server + AMCL, Nav2 (NavFn + MPPI + Spin)',
-    'Ours (3 packages): pursuit_perception · pursuit_behavior · pursuit_eval, plus custom messages',
-    'ros2 launch pursuit_bringup demo.launch.py use_camera:= use_lidar:= use_thermal:= use_security:= lowlight:= fire:=',
-], size=16, bullet=True)
+          'Walk the data flow: bridge → detectors → EKF → manager → Nav2 / turret. Standard stack (blue): ros_gz_bridge, '
+          'robot_localization, AMCL, Nav2. Ours (green): perception, behaviour, evaluation. Red nodes are the only ones '
+          'that see ground truth: they live on the simulation side.')
+pic(s, os.path.join(FIG, 'node_graph_tb.png'), 1.2, 1.1, h=5.55)
+text(s, 0.5, 6.62, 12.3, 0.4, 'ros2 launch pursuit_bringup demo.launch.py  use_camera:= use_lidar:= use_thermal:= '
+     'use_security:= lowlight:= fire:=', size=13, color=NAVY)
 
 # ------------------------------------------------------------------ section 3: perception & fusion
 s = slide('Three detectors → range & bearing in the map frame', 3,
@@ -240,10 +240,10 @@ text(s, 0.5, 1.3, 6.4, 5.6, [
 ], size=17, bullet=True)
 text(s, 7.2, 1.4, 5.7, 5.2, [
     'Lesson learned: time synchronisation',
-    ('', 'First version: Python TF lookups at the image stamp mostly failed → stale transform'),
-    ('', 'Result: 18–28° bearing error while the robot turned, RMSE ≈ 8 m'),
-    ('', 'Fix: own pose history interpolated at the stamp, refuse stale poses'),
-    ('', 'Bearing error → ≈ 1.3°'),
+    (1, 'First version: Python TF lookups at the image stamp mostly failed → stale transform'),
+    (1, 'Result: 18–28° bearing error while the robot turned, RMSE ≈ 8 m'),
+    (1, 'Fix: own pose history interpolated at the stamp, refuse stale poses'),
+    (1, 'Bearing error → ≈ 1.3°'),
 ], size=17, color=NAVY)
 
 s = slide('Result: fusion vs single sensors', 3,
@@ -259,8 +259,14 @@ ll = [['Low light', 'RMSE [m]', 'coverage']]
 for est in ('fused', 'camera', 'thermal'):
     ll.append([est, fmt(trk('lowlight', est, 'rmse')), f"{100 * trk('lowlight', est, 'coverage'):.0f} %"])
 table(s, 8.8, 3.9, 4.2, ll, col_w=[1.4, 1.4, 1.4], size=13, highlight_rows=(1,))
-text(s, 0.5, 4.9, 8.2, 2.0, ['Normal building, 5 runs × 240 s each; low-light: same with the lights dimmed'],
-     size=14)
+text(s, 0.5, 4.75, 8.2, 2.2, [
+    f"Fusion buys coverage: track {100 * trk('tracking', 'fused', 'coverage'):.0f} % of the time vs "
+    f"{100 * trk('tracking', 'camera', 'coverage'):.0f} % camera-only; same median error (0.10 m)",
+    'Camera-only is slightly more accurate while it tracks, but only tracks the easy moments',
+    'LiDAR alone follows chair edges (no identity) → RMSE > 1 m',
+    'In the dark the camera is blind; thermal + LiDAR keep the fused RMSE at 0.22 m',
+], size=14, bullet=True)
+text(s, 8.8, 6.25, 4.2, 0.5, '5 runs × 240 s per condition', size=11)
 
 # ------------------------------------------------------------------ section 4: behaviour, results, demo
 s = slide('Pursuit behaviour: state machine on Nav2 actions', 4,
@@ -277,7 +283,7 @@ text(s, 9.1, 1.3, 3.9, 5.6, [
 nc, n0 = reacq('tracking'), reacq('nocams')
 s = slide('Result: re-acquisition with vs without security cameras', 4,
           'Short losses (person briefly out of view) are recovered by the EKF alone. The cameras matter for the long '
-          'losses: when the person is in another room.')
+          'losses: when the person is in another room. Without them 2 of 18 long losses were never recovered.')
 pic(s, os.path.join(PLOTS, 'reacquisition.png'), 0.3, 1.2, w=7.2)
 table(s, 7.8, 1.4, 5.2, [
     ['', 'with cameras', 'without'],
@@ -287,7 +293,12 @@ table(s, 7.8, 1.4, 5.2, [
     ['long losses (> 5 s)', nc['nlong'], n0['nlong']],
     ['  re-acquired', f"{nc['rate_long']:.0f} %", f"{n0['rate_long']:.0f} %"],
     ['  median time [s]', fmt(nc['med_long'], 1), fmt(n0['med_long'], 1)],
-], col_w=[2.2, 1.5, 1.5], size=14, highlight_rows=(6,))
+    ['time with a track', f"{100 * trk('tracking', 'fused', 'coverage'):.0f} %",
+     f"{100 * trk('nocams', 'fused', 'coverage'):.0f} %"],
+], col_w=[2.2, 1.5, 1.5], size=14, highlight_rows=(5, 7))
+text(s, 7.8, 5.0, 5.2, 1.8, ['Short losses: the EKF prediction + a spin is enough (slightly faster without cameras). '
+                             'Long losses: only the cameras recover all of them. Room correct in 98.6 % of 7 648 '
+                             'camera reports, median floor error 0.14 m.'], size=13)
 
 mc, m0 = mission('mission'), mission('mission_nocams')
 s = slide('Result: full mission (find → follow → tag)', 4,
@@ -299,32 +310,41 @@ table(s, 7.8, 1.4, 5.2, [
     ['time-to-hit [s]', f"{fmt(mc['t'], 1)} ± {fmt(mc['sd'], 1)}", f"{fmt(m0['t'], 1)} ± {fmt(m0['sd'], 1)}"],
     ['shots / hits', f"{mc['shots']} / {mc['hits']}", f"{m0['shots']} / {m0['hits']}"],
 ], col_w=[2.0, 1.6, 1.6], size=14, highlight_rows=(2,))
+text(s, 7.8, 3.2, 5.2, 3.0, [
+    'Same seed and hidden start room for both variants: with cameras faster in all 5 pairs',
+    'Without cameras the robot searches room by room; with them it drives straight to the reported room',
+    '10 of 11 shots hit, at 1.0–2.9 m, torso height',
+], size=14, bullet=True)
 
 s = slide('Demo', 4, 'Play docs/media/demo.mp4 (sped up). Point out: camera report, room change, follow, turret, hit.')
-ex = [p for p in sorted(os.listdir(PLOTS)) if p.startswith('mission_run')] if os.path.isdir(PLOTS) else []
-if ex:
-    pic(s, os.path.join(PLOTS, ex[0]), 0.4, 1.2, h=5.6)
-text(s, 8.4, 1.4, 4.6, 5.0, [
-    'Video: docs/media/demo.mp4',
-    'Left: one mission run: ground truth (black), fused estimate, robot path, events',
-], size=16, bullet=True)
+pic(s, os.path.join(FIG, 'demo_frame.png'), 0.4, 1.2, w=9.0)
+text(s, 9.6, 1.3, 3.5, 5.4, [
+    'Video: docs/media/demo.mp4 (1 min 51 s)',
+    'Part 1 (real time): cam_ne reports the hidden person, robot drives there, follows, fires: HIT',
+    'Part 2 (1.5×): sprints → losses → last known position → camera-reported room → re-acquired',
+    'Left Gazebo, right RViz with live camera / thermal detections',
+], size=15, bullet=True)
 
 s = slide('Conclusions and future work', 4,
           'Close with the main message: fusion + building cameras make the robot robust to losing sight. '
           'Then thank and take questions.')
-text(s, 0.5, 1.3, 6.2, 5.6, [
-    'Complete pipeline works end-to-end in simulation, one launch command',
-    'Fusion: best accuracy of the individual sensors and their combined coverage',
-    'Security cameras turn long losses into short ones and speed up the mission',
-    'Timing (pose at the sensor stamp) mattered more than the filter design',
-], size=17, bullet=True)
+text(s, 0.5, 1.3, 6.3, 5.6, [
+    'End-to-end pursuit in simulation, one launch command, 25 evaluated runs',
+    f"Tracking: fused RMSE {trk('tracking', 'fused', 'rmse'):.2f} m (median 0.10 m), track "
+    f"{100 * trk('tracking', 'fused', 'coverage'):.0f} % of the time; fusion adds coverage, thermal adds the dark",
+    f"Security cameras: {nc['rate']:.0f} % of losses re-acquired (vs {n0['rate']:.0f} %), all long losses, "
+    f"+{100 * (trk('tracking', 'fused', 'coverage') - trk('nocams', 'fused', 'coverage')):.0f} pp time with a track",
+    f"Mission: 5/5 either way, {m0['t'] / mc['t']:.1f}× faster with cameras; 10/11 shots hit",
+    'Lesson: time stamps and system load mattered more than the filter design',
+], size=16, bullet=True)
 text(s, 7.0, 1.3, 6.0, 5.6, [
     'Future work',
-    ('', 'learned person detector (YOLO) + re-identification instead of a coloured suit'),
-    ('', 'multiple people and multi-target tracking (JPDA / MHT)'),
-    ('', 'interacting-multiple-model filter for walk/sprint/turn'),
-    ('', 'predictive interception using the building graph'),
-    ('', 'real TurtleBot 4 hardware test'),
+    (1, 'learned person detector (YOLO) + re-identification instead of a coloured suit'),
+    (1, 'multiple people and multi-target tracking (JPDA / MHT)'),
+    (1, 'interacting-multiple-model filter for walk/sprint/turn'),
+    (1, 'predictive interception using the building graph'),
+    (1, 'thermal security cameras (re-acquisition in the dark)'),
+    (1, 'real TurtleBot 4 hardware test'),
 ], size=17, color=NAVY)
 
 out = os.path.join(REPO, 'docs', 'slides', 'slides.pptx')

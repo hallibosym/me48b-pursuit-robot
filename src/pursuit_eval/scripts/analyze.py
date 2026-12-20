@@ -25,6 +25,17 @@ REACQ_LIMIT = 90.0   # s: a loss not re-acquired within this time counts as a fa
 DURATION = {'tracking': 240, 'nocams': 240, 'lowlight': 240, 'mission': 300, 'mission_nocams': 300}
 
 
+def go_time(ev):
+    """Sim time of GO. If the logger joined after the 'go' event, recover it from the mission end."""
+    g = next((e['t'] for e in ev if e['event'] == 'go'), None)
+    if g is not None:
+        return g
+    end = next((e for e in ev if e['event'] == 'mission_end'), None)
+    if end is not None:
+        return end['t'] - end['time']
+    return min((e['t'] for e in ev), default=0.0)
+
+
 def load_run(d):
     rows = list(csv.DictReader(open(os.path.join(d, 'tracking.csv'))))
     ev = [json.loads(line) for line in open(os.path.join(d, 'events.jsonl')) if line.strip()]
@@ -94,7 +105,7 @@ def fusion_split(rows):
 def reacq_kpis(ev, t_end):
     """Loss = FOLLOW -> anything (except DONE); re-acquisition = next entry into FOLLOW."""
     losses = []
-    t_go = next((e['t'] for e in ev if e['event'] == 'go'), 0.0)
+    t_go = go_time(ev)
     lost_t, lost_via = None, set()
     for e in ev:
         if e['event'] != 'state':
@@ -117,7 +128,7 @@ def mission_kpis(ev):
     end = [e for e in ev if e['event'] == 'mission_end']
     shots = [e for e in ev if e['event'] == 'shot']
     first_follow = next((e['t'] for e in ev if e['event'] == 'state' and e['new'] == 'FOLLOW'), None)
-    t_go = next((e['t'] for e in ev if e['event'] == 'go'), 0.0)
+    t_go = go_time(ev)
     return dict(success=bool(end and end[0]['success']), time=end[0]['time'] if end else float('nan'),
                 shots=len(shots), hits=sum(1 for s in shots if s['hit']),
                 first_contact=(first_follow - t_go) if first_follow is not None else float('nan'))
@@ -162,7 +173,7 @@ def plot_run(rows, ev, path, title):
     a1.plot(rx, ry, color='k', lw=1, alpha=0.7, label='robot')
     for e in ev:
         if e['event'] == 'shot':
-            i = np.searchsorted(t, e['t'] - next(x['t'] for x in ev if x['event'] == 'go'))
+            i = np.searchsorted(t, e['t'] - go_time(ev))
             i = min(i, len(rx) - 1)
             a1.plot(rx[i], ry[i], 'r*' if e['hit'] else 'kx', ms=12)
     a1.legend(loc='lower right', fontsize=7)
@@ -205,7 +216,8 @@ def main():
             rows, ev, sec = load_run(d)
             lim = DURATION.get(exp, 1e9)          # same observation window for every run of an experiment
             rows = [r for r in rows if f(r['t']) <= lim]
-            ev = [e for e in ev if e['event'] in ('go',) or e['t'] - next((g['t'] for g in ev if g['event'] == 'go'), 0) <= lim + 0.5]
+            tg = go_time(ev)
+            ev = [e for e in ev if e['event'] == 'go' or e['t'] - tg <= lim + 0.5]
             if len(rows) < 50:
                 continue
             t_end = f(rows[-1]['t'])
@@ -325,7 +337,7 @@ def main():
     print('\n'.join(lines))
 
     # ---- aggregate plots
-    exps = [e for e in summary if (e, 'fused') in agg]
+    exps = [e for e in ('tracking', 'nocams', 'lowlight') if (e, 'fused') in agg]
     if exps:
         fig, axs = plt.subplots(1, 2, figsize=(11, 3.8))
         w = 0.8 / len(EST)
@@ -347,13 +359,22 @@ def main():
         plt.close(fig)
     if reacq:
         fig, ax = plt.subplots(figsize=(6.5, 3.8))
-        names = list(reacq)
-        data = [reacq[n][1] for n in names]
-        ax.boxplot(data, labels=names, showmeans=True)
-        ax.set_ylabel('time to re-acquire [s]')
-        ax.set_yscale('symlog', linthresh=5)
-        ax.grid(axis='y', alpha=0.3)
-        ax.set_title('Re-acquisition time after losing the person', fontsize=10)
+        labels = {'tracking': 'with security cameras', 'nocams': 'without security cameras',
+                  'lowlight': 'low light (with cameras)'}
+        for name in [n for n in ('tracking', 'nocams', 'lowlight') if n in reacq]:
+            L, _, longl, _ = reacq[name]
+            if not longl:
+                continue
+            tt = sorted(x['dt'] for x in longl if x['ok'])
+            ax.step([0] + tt + [REACQ_LIMIT], 100 * np.array([0] + list(range(1, len(tt) + 1)) + [len(tt)]) / len(longl),
+                    where='post', lw=2, label=f'{labels.get(name, name)} (n={len(longl)})')
+        ax.set_xlim(0, REACQ_LIMIT)
+        ax.set_ylim(0, 105)
+        ax.set_xlabel('time since contact was lost [s]')
+        ax.set_ylabel('long losses re-acquired [%]')
+        ax.grid(alpha=0.3)
+        ax.legend(fontsize=8, loc='lower right')
+        ax.set_title('Re-acquisition after losses longer than 5 s', fontsize=10)
         fig.tight_layout()
         fig.savefig(os.path.join(a.out, 'plots', 'reacquisition.png'), dpi=150)
         plt.close(fig)
