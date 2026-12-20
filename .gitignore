@@ -7,3 +7,4 @@ results/runs/
 *.mcap
 rosbag*/
 docs/media/demo_run/
+*.zip
