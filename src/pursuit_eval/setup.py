@@ -20,6 +20,7 @@ setup(
         'console_scripts': [
             'run_logger = pursuit_eval.run_logger:main',
             'mapping_tour = pursuit_eval.mapping_tour:main',
+            'watch_events = pursuit_eval.watch_events:main',
         ],
     },
 )

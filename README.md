@@ -70,7 +70,7 @@ Useful launch arguments (all `true/false` unless noted):
 Watch the mission while it runs (second terminal; events are kept, so it also works when started late):
 
 ```bash
-ros2 topic echo /pursuit/events std_msgs/msg/String --qos-durability transient_local --qos-depth 100   # states, fire, shot, mission_end
+ros2 run pursuit_eval watch_events      # states, security reports, fire, shot, mission end (readable)
 ros2 topic echo /pursuit/state
 ```
 
