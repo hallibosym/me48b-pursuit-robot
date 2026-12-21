@@ -296,9 +296,9 @@ test on a real TurtleBot 4.
 
 # Team contributions
 
-* **Halil İbrahim Sayım** – [contribution]
-* **Ömer Kayra Bekar** – [contribution]
-* **Mustafa Enes Kuday** – [contribution]
+* **Halil İbrahim Sayım** – perception and target fusion (detectors, EKF, sensor ablation); report and slides, alignment with the proposal, Git repository; presents Part 2 (perception & fusion).
+* **Ömer Kayra Bekar** – simulation world, robot model and ROS 2 system architecture (Nav2/AMCL, launch), implementation and evaluation runs; presents Part 1 (problem & system).
+* **Mustafa Enes Kuday** – behaviour and results analysis (state machine, security-camera re-acquisition, mission KPIs, demo); presents Part 3 (behaviour, results & demo).
 
 Code: <https://github.com/hallibosym/me48b-pursuit-robot> — one Git repository with all ROS 2 packages, README with setup/build/run, `results/` with
 raw KPI tables. Every number in this report is reproduced by

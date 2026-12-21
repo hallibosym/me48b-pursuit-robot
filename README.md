@@ -167,6 +167,6 @@ python3 -m venv --system-site-packages /tmp/pptx && /tmp/pptx/bin/pip install py
 
 ## Team
 
-* **Halil İbrahim Sayım** – [contribution]
-* **Ömer Kayra Bekar** – [contribution]
-* **Mustafa Enes Kuday** – [contribution]
+* **Halil İbrahim Sayım** – perception and target fusion (detectors, EKF, sensor ablation); report and slides, alignment with the proposal, Git repository; presents Part 2 (perception & fusion).
+* **Ömer Kayra Bekar** – simulation world, robot model and ROS 2 system architecture (Nav2/AMCL, launch), implementation and evaluation runs; presents Part 1 (problem & system).
+* **Mustafa Enes Kuday** – behaviour and results analysis (state machine, security-camera re-acquisition, mission KPIs, demo); presents Part 3 (behaviour, results & demo).
