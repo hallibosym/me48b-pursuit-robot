@@ -89,7 +89,10 @@ class PursuitManager(Node):
         self.create_subscription(SecurityReport, '/security/reports', self.on_report, 20)
         self.create_subscription(ShotResult, '/turret/shot_result', self.on_shot, 10)
         self.state_pub = self.create_publisher(String, '/pursuit/state', 10)
-        self.event_pub = self.create_publisher(String, '/pursuit/events', 50)
+        # keep the last 100 events for late subscribers (logger, `ros2 topic echo` started later)
+        self.event_pub = self.create_publisher(
+            String, '/pursuit/events',
+            QoSProfile(depth=100, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE))
         self.go_pub = self.create_publisher(Empty, '/pursuit/go', 10)
         self.fire_pub = self.create_publisher(Empty, '/turret/fire', 10)
         self.goal_mk = self.create_publisher(Marker, '/pursuit/goal_marker', 10)

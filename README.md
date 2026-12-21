@@ -67,6 +67,16 @@ Useful launch arguments (all `true/false` unless noted):
 | `log_dir`, `duration` | – / 300 | write KPI logs to this folder for `duration` s |
 | `manager` | true | `false` keeps the robot still (sensor tests) |
 
+Watch the mission while it runs (second terminal; events are kept, so it also works when started late):
+
+```bash
+ros2 topic echo --qos-durability transient_local --qos-depth 100 /pursuit/events   # states, fire, shot, mission_end
+ros2 topic echo /pursuit/state
+```
+
+With `fire:=true` (default) the mission ends at the first hit and the robot stops (state `DONE`);
+use `fire:=false` to watch continuous following.
+
 ## Rebuilding the map (done once, map is in the repo)
 
 ```bash

@@ -13,6 +13,7 @@ import os
 
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import Empty, String
 
 from rclpy.time import Time
@@ -65,7 +66,9 @@ class RunLogger(Node):
         self.create_subscription(String, '/person/ground_truth_room', lambda m: setattr(self, 'gt_room', m.data), 10)
         self.create_subscription(Odometry, '/ground_truth/robot', lambda m: setattr(self, 'robot', m), 10)
         self.create_subscription(String, '/pursuit/state', lambda m: setattr(self, 'state', m.data), 10)
-        self.create_subscription(String, '/pursuit/events', self.on_event, 50)
+        self.create_subscription(
+            String, '/pursuit/events', self.on_event,
+            QoSProfile(depth=100, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE))
         self.create_subscription(SecurityReport, '/security/reports', self.on_sec, 50)
         self.create_subscription(Empty, '/pursuit/go', self.on_go, 10)
         for k, (et, stt) in ESTIMATORS.items():
