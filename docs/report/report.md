@@ -301,6 +301,6 @@ test on a real TurtleBot 4.
 * [Member 3 – contribution]
 * [Member 4 – contribution]
 
-Code: one Git repository with all ROS 2 packages, README with setup/build/run, `results/` with
+Code: <https://github.com/hallibosym/me48b-pursuit-robot> — one Git repository with all ROS 2 packages, README with setup/build/run, `results/` with
 raw KPI tables. Every number in this report is reproduced by
 `run_trials.py --exp tracking nocams mission mission_nocams lowlight --runs 5` + `analyze.py`.
