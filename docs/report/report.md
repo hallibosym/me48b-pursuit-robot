@@ -294,6 +294,10 @@ multi-target tracking (JPDA/MHT) with several people; an interacting-multiple-mo
 walk/sprint/turn; intercepting the person along the building graph instead of following; and a
 test on a real TurtleBot 4.
 
+# AI assistance statement
+
+We used Anthropic's Claude Opus 5.5 model as a support tool for parts of the code implementation and for academic language editing of this report. All design decisions, experiments and results were reviewed by the team.
+
 # Team contributions
 
 * **Halil İbrahim Sayım** – perception and target fusion (detectors, EKF, sensor ablation); report and slides, alignment with the proposal, Git repository; presents Part 2 (perception & fusion).
