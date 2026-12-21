@@ -5,7 +5,7 @@ ME 48B – Introduction to Mobile Robotics, Boğaziçi University — term proje
 A simulated TurtleBot3 Waffle patrols an office building, detects a moving person with its
 **RGB-D camera, 2D LiDAR and thermal camera**, fuses the detections in a **multi-sensor EKF**,
 follows the person with **Nav2**, re-acquires them with the help of **fixed building security
-cameras** when contact is lost, and finally aims a **pan-tilt turret** and "fires" a non-lethal
+cameras** when contact is lost, and finally aims a **pan-tilt water gun** and "sprays" a harmless
 marker whose hit is decided by **ray casting**.
 
 ![node graph](docs/figures/node_graph_tb.png)
@@ -18,7 +18,7 @@ marker whose hit is decided by **ray casting**.
 | `pursuit_bringup` | `demo.launch.py` (whole system, one command), `sim.launch.py`, `mapping.launch.py`, Nav2 / robot_localization / slam_toolbox / bridge configs, RViz config |
 | `pursuit_msgs` | `Detection`, `SecurityReport`, `ShotResult` |
 | `pursuit_perception` | `camera_detector` (HSV + depth), `lidar_detector` (clusters not on the static map), `thermal_detector` (heat segmentation, bearing + coarse range), `target_ekf` (constant-velocity EKF, range/bearing + bearing-only updates, gating, track management), `security_monitor` (fixed cameras → room + floor position) |
-| `pursuit_behavior` | `pursuit_manager` (state machine + Nav2 actions + fire logic), `turret_controller` (pan/tilt aiming with flight-time lead), `person_mover` (simulated person, ground truth), `shot_referee` (ray-cast hit check against ground truth) |
+| `pursuit_behavior` | `pursuit_manager` (state machine + Nav2 actions + spray logic), `turret_controller` (pan/tilt aiming with flight-time lead), `person_mover` (simulated person, ground truth), `shot_referee` (ray-cast hit check against ground truth) |
 | `pursuit_eval` | `run_logger` (per-run CSV/JSONL), `mapping_tour`, `scripts/run_trials.py` (batch experiments), `scripts/analyze.py` (KPIs, tables, plots), `scripts/node_graph.py` |
 | `docs/` | report (Markdown → PDF), slides, figures |
 | `results/` | KPI tables (`kpi_tables.md`), `summary.json`, plots |
@@ -60,7 +60,7 @@ Useful launch arguments (all `true/false` unless noted):
 | `use_camera`, `use_lidar`, `use_thermal` | true | which sensors the **driving** EKF fuses (closed-loop ablation) |
 | `shadow_ekfs` | true | also run camera-only / LiDAR-only / thermal-only EKFs on the same data (offline ablation) |
 | `use_security` | true | use the building security cameras for re-acquisition |
-| `fire` | true | allow the turret to fire (mission ends on the first hit) |
+| `fire` | true | allow the water gun to spray (mission ends on the first hit) |
 | `lowlight` | false | dark building (`office_dark.sdf`): RGB colour detection fails, thermal still works |
 | `person_mode` | random | `random` (seeded random walk on the waypoint graph), `scripted`, `static` |
 | `person_start`, `seed` | – / 1 | start node of the person / random seed |
@@ -70,7 +70,7 @@ Useful launch arguments (all `true/false` unless noted):
 Watch the mission while it runs (second terminal; events are kept, so it also works when started late):
 
 ```bash
-ros2 run pursuit_eval watch_events      # states, security reports, fire, shot, mission end (readable)
+ros2 run pursuit_eval watch_events      # states, security reports, spray, hit result, mission end (readable)
 ros2 topic echo /pursuit/state
 ```
 
@@ -97,7 +97,7 @@ python3 src/pursuit_eval/scripts/analyze.py          # -> results/kpi_tables.md,
 
 | experiment | setup |
 |---|---|
-| `tracking` | follow only (no firing), random walk with sprints, all sensors, security cameras on |
+| `tracking` | follow only (no spraying), random walk with sprints, all sensors, security cameras on |
 | `nocams` | same seeds, security cameras off (re-acquisition baseline) |
 | `mission` | person starts hidden in a room; find, follow and tag it (timeout 300 s) |
 | `mission_nocams` | same, without security cameras |
@@ -116,7 +116,7 @@ time with vs without security cameras, mission success rate and time-to-hit. Res
 | Low light (camera blind), fused | 0.22 m RMSE, track 66 % of the time |
 | Re-acquisition with / without security cameras | **100 %** / 94 % of losses (long losses: 100 % / 89 %) |
 | Mission success, with / without cameras | 5/5 / 5/5, time-to-hit **22.6 ± 11.1 s** / 37.5 ± 18.7 s |
-| Shots | 10 of 11 hit (1.0–2.9 m) |
+| Sprays | 10 of 11 hit (1.0–2.9 m) |
 | Security cameras | correct room in 98.6 % of reports, median floor error 0.14 m |
 
 Report: [`docs/report/report.pdf`](docs/report/report.pdf) (source `report.md`). Slides:
@@ -145,17 +145,17 @@ python3 -m venv --system-site-packages /tmp/pptx && /tmp/pptx/bin/pip install py
 * **ROS 2 Jazzy + Gazebo Harmonic** instead of Humble + Ignition Fortress: this is what the
   development machine runs (Ubuntu 24.04); the code is plain rclpy and would port back easily.
 * **TurtleBot3 Waffle** (from `nav2_minimal_tb3_sim`) instead of TurtleBot4; we derived our own SDF
-  from it: RGB-D camera instead of depth-only, added thermal camera, 10 Hz LiDAR, pan-tilt turret,
+  from it: RGB-D camera instead of depth-only, added thermal camera, 10 Hz LiDAR, pan-tilt water gun,
   ground-truth odometry, and a fix for the stock model's detached IMU link (IMU read zero).
 * **Person = coloured cylinder** moved kinematically along a waypoint graph (with random sprints),
   not an animated Gazebo actor: actors are not reliably seen by the GPU LiDAR / thermal sensor.
 * **Colour-based person detection** (HSV segmentation of a magenta suit) instead of YOLO: no deep
   learning stack on the machine and no time to train/validate; YOLO is future work. The thermal
   camera covers the "appearance-independent" detector role.
-* **Fire only between 0.6 and 3 m**: the simulated person has no collision and could walk into the
-  robot; two early "hits" at 0.2 m (muzzle inside the body) were removed by this rule.
-* **Turret is simulated, the shot is not a physical projectile**: the referee node ray-casts the
-  shot from the *actual* turret joint angles against the ground-truth person (body cylinder,
+* **Spray only between 0.6 and 3 m**: the simulated person has no collision and could walk into the
+  robot; two early "hits" at 0.2 m (nozzle inside the body) were removed by this rule.
+* **The water gun is simulated, the spray is not a physical water jet**: the referee node ray-casts the
+  spray from the *actual* water gun joint angles against the ground-truth person (body cylinder,
   advanced by the flight time) and the static walls of the map.
 * Robot pose for sensor data is interpolated from `/odometry/filtered` + AMCL's `map→odom`
   instead of Python TF lookups at sensor stamps (those returned stale transforms → >10° errors

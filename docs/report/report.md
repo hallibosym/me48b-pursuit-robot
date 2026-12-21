@@ -1,7 +1,7 @@
 ---
 title: "Multi-Sensor Person Tracking and Pursuit Robot with Building-Wide Camera Assistance"
 subtitle: "ME 48B – Introduction to Mobile Robotics, Term Project Report"
-author: "[Member 1], [Member 2], [Member 3], [Member 4] — Boğaziçi University"
+author: "Halil İbrahim Sayım, Ömer Kayra Bekar, Mustafa Enes Kuday — Boğaziçi University"
 date: "21 December 2026"
 geometry: margin=2cm
 fontsize: 10pt
@@ -19,7 +19,7 @@ header-includes:
 A mobile robot patrols the corridors of an indoor office building and must **detect, track and
 follow a moving person**, **re-locate the person after losing sight** of them (e.g. when they turn
 a corner or enter a room) using the building's **fixed security cameras**, and finally **tag** the
-person with a simulated non-lethal launcher on a pan-tilt turret. The whole system runs in
+person with a simulated water gun on a pan-tilt mount. The whole system runs in
 simulation (Gazebo Harmonic + ROS 2 Jazzy). Inputs are a pre-built static map, the robot's sensor
 streams (2D LiDAR, RGB-D camera, thermal camera, wheel odometry, IMU) and the security-camera feeds.
 
@@ -46,7 +46,7 @@ create genuine losses of contact, random **sprints at 1.0 m/s** (faster than the
 
 **Robot.** TurtleBot3 Waffle (from `nav2_minimal_tb3_sim`) with our own SDF: 360° GPU LiDAR at
 10 Hz, RGB-D camera (320×240, 69° FOV, 10 Hz), thermal camera (160×120, L16, 10 Hz), IMU, diff
-drive, a 2-DOF pan-tilt turret driven by joint position controllers, and a ground-truth odometry
+drive, a 2-DOF pan-tilt water gun driven by joint position controllers, and a ground-truth odometry
 publisher for evaluation. (We also fixed a bug of the stock model: its IMU link was not attached
 to the robot, so the IMU always read zero and made `robot_localization` diverge.)
 
@@ -54,10 +54,17 @@ to the robot, so the IMU always read zero and made `robot_localization` diverge.
 `robot_localization` (EKF fusing wheel odometry and IMU yaw rate → `odom→base_footprint`),
 `slam_toolbox` (map built once by a scripted tour, Figure 2), `map_server` + AMCL, Nav2 (NavFn
 planner, MPPI controller, Spin behaviour). Our packages: `pursuit_perception` (three detectors,
-target EKF, security monitor), `pursuit_behavior` (state machine, turret controller, simulated
-person, shot referee), `pursuit_eval` (logger, batch runner, analysis). Everything starts with
+target EKF, security monitor), `pursuit_behavior` (state machine, water-gun controller, simulated
+person, spray referee), `pursuit_eval` (logger, batch runner, analysis). Everything starts with
 `ros2 launch pursuit_bringup demo.launch.py`; launch arguments toggle sensors, security cameras,
-firing and lighting for the ablation.
+spraying and lighting for the ablation.
+
+**Changes from the proposal.** We used ROS 2 Jazzy + Gazebo Harmonic instead of Humble + Fortress
+(what runs natively on Ubuntu 24.04), a TurtleBot3 Waffle with our own sensor and water-gun SDF
+instead of a TurtleBot4 (whose simulation is not packaged for Jazzy), and a colour (HSV) + depth
+person detector instead of YOLO (the simulated person is a simple model). The water gun is
+simulated and scored with a ray-cast referee. In the code the water gun keeps its generic robotics
+names (`turret_controller`, `shot_referee`, launch argument `fire`).
 
 ![ROS node graph (green: our nodes, blue: standard stack, red: simulation-side helpers that see ground truth, yellow: evaluation).](../figures/node_graph_tb.png){width=100%}
 
@@ -126,15 +133,15 @@ returns to FOLLOW. Without security cameras, LAST_KNOWN → SEARCH → PATROL is
 
 ![Pursuit state machine.](../figures/state_machine.png){width=92%}
 
-## 3.5 Turret, firing and hit check
+## 3.5 Water gun, spraying and hit check
 
-`turret_controller` aims pan/tilt at the torso (1.1 m) of the estimate, leading by the projectile
-flight time (8 m/s). The manager fires when the person is between 0.6 and 3 m away, the map ray-cast from robot to
+`turret_controller` aims pan/tilt at the torso (1.1 m) of the estimate, leading by the water jet
+flight time (8 m/s). The manager sprays when the person is between 0.6 and 3 m away, the map ray-cast from robot to
 estimate is free (line of sight) and the aim error (from joint states) is < 4°, with a 2 s
-cooldown. The **referee** (simulation side, uses ground truth) reconstructs the shot ray from the
+cooldown. The **referee** (simulation side, uses ground truth) reconstructs the spray ray from the
 *true* robot pose and the *actual* joint angles, advances the true person by the flight time,
 intersects the ray with the body cylinder (r = 0.22 m, 0–1.75 m) and ray-casts the occupancy grid
-for walls: HIT if the body is reached first, within 4 m, and in front of the muzzle.
+for walls: HIT if the body is reached first, within 4 m, and in front of the nozzle.
 
 # 4. Results
 
@@ -219,7 +226,7 @@ correct room in **98.6 %** of 7 648 reports, with a median floor-position error 
 
 ## 4.5 Mission: find, follow and tag
 
-| condition | success | time-to-hit [s] | first contact [s] | shots / hits |
+| condition | success | time-to-hit [s] | first contact [s] | sprays / hits |
 |---|---|---|---|---|
 | with security cameras | **5/5** | **22.6 ± 11.1** | 17.8 | 5 / 5 |
 | without security cameras | 5/5 | 37.5 ± 18.7 | 22.9 | 6 / 5 |
@@ -230,7 +237,7 @@ both variants. The camera-assisted robot was faster in **all 5 pairs** (18.6 vs 
 47.0, 18.8 vs 66.6, 8.0 vs 12.8, 26.2 vs 37.8). With only five pairs the spread is large, so we
 report the effect without claiming statistical significance. Without the cameras the robot has
 to search room by room (SEARCH → PATROL); with them it drives straight to the room a camera
-reports. Over both conditions, 10 of 11 shots hit (91 %), at 1.0–2.9 m range, mid-torso height
+reports. Over both conditions, 10 of 11 sprays hit (91 %), at 1.0–2.9 m range, mid-torso height
 (z = 0.94–1.11 m) and a median miss distance of 0.05 m from the body axis. The single miss passed
 0.24 m beside the body.
 
@@ -255,15 +262,15 @@ reports. Over both conditions, 10 of 11 shots hit (91 %), at 1.0–2.9 m range, 
   3.5 m. Adding the body radius in the feet-row formula removed the bias and cut the thermal-only
   RMSE from 0.44 m to 0.25 m.
 * **Degenerate hits.** The simulated person has no collision, so it could walk into the robot, and
-  two early "hits" were scored at 0.2 m range with the muzzle inside the body. We now require a
-  minimum range of 0.6 m to fire, and the referee rejects such shots.
+  two early "hits" were scored at 0.2 m range with the nozzle inside the body. We now require a
+  minimum range of 0.6 m to spray, and the referee rejects such sprays.
 
 # 5. Conclusion
 
 We built and evaluated a complete pursuit system in simulation that starts with one launch
 command. A TurtleBot3-based robot detects a person with an RGB-D camera, a 2D LiDAR and a thermal
 camera, fuses them in a range/bearing EKF, follows the person with Nav2, re-acquires them with
-the help of four building security cameras, and tags them with a pan-tilt turret. Over 25
+the help of four building security cameras, and tags them with a pan-tilt water gun. Over 25
 evaluated runs:
 
 * **Tracking**: fused RMSE **0.25 m** (median 0.10 m) with a valid track **67 %** of the time,
@@ -274,13 +281,13 @@ evaluated runs:
 * **Security cameras**: 100 % of 39 losses re-acquired vs 94 % without, all long losses vs 89 %,
   and 10 percentage points more time with a track. Room classification was 98.6 % correct.
 * **Mission**: 5/5 with and without the cameras, but **1.7× faster** with them (22.6 s vs 37.5 s
-  to the hit, faster in all 5 paired runs); 10 of 11 shots hit.
+  to the hit, faster in all 5 paired runs); 10 of 11 sprays hit.
 
 **Limitations.** The person is a coloured cylinder moved kinematically, and colour segmentation
 is far easier than real person detection. There is only one person, so no data-association
 ambiguity between people. The camera re-acquisition fails in the dark, because the security
 cameras are RGB. Five runs per condition give clear trends but wide confidence intervals.
-Everything is simulated, including the shot.
+Everything is simulated, including the spray.
 
 **Future work.** A learned detector (YOLO) with re-identification and thermal security cameras;
 multi-target tracking (JPDA/MHT) with several people; an interacting-multiple-model filter for
