@@ -296,10 +296,9 @@ test on a real TurtleBot 4.
 
 # Team contributions
 
-* [Member 1 – contribution]
-* [Member 2 – contribution]
-* [Member 3 – contribution]
-* [Member 4 – contribution]
+* **Halil İbrahim Sayım** – [contribution]
+* **Ömer Kayra Bekar** – [contribution]
+* **Mustafa Enes Kuday** – [contribution]
 
 Code: <https://github.com/hallibosym/me48b-pursuit-robot> — one Git repository with all ROS 2 packages, README with setup/build/run, `results/` with
 raw KPI tables. Every number in this report is reproduced by

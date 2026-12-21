@@ -97,7 +97,7 @@ def slide(title, section, notes=''):
     bar.fill.fore_color.rgb = NAVY
     bar.line.fill.background()
     text(s, 0.45, 0.17, 11.5, 0.7, title, size=28, color=RGBColor(255, 255, 255), bold=True)
-    text(s, 0.45, 7.0, 9, 0.4, f'{section}. {SECTIONS[section]}  ·  [Presenter {section}]', size=11, color=GREY)
+    text(s, 0.45, 7.0, 9, 0.4, f'{section}. {SECTIONS[section]}', size=11, color=GREY)
     text(s, 12.2, 7.0, 0.8, 0.4, str(count[0]), size=11, color=GREY, align=PP_ALIGN.RIGHT)
     if notes:
         s.notes_slide.notes_text_frame.text = notes
@@ -141,9 +141,9 @@ text(s, 0.8, 2.0, 11.7, 1.6, 'Multi-Sensor Person Tracking and Pursuit Robot\nwi
      size=34, color=RGBColor(255, 255, 255), bold=True)
 text(s, 0.8, 4.1, 11.7, 0.6, 'ME 48B Introduction to Mobile Robotics: term project', size=20,
      color=RGBColor(0xF4, 0xA2, 0x61))
-text(s, 0.8, 4.9, 11.7, 1.0, '[Member 1]  ·  [Member 2]  ·  [Member 3]  ·  [Member 4]\nBogazici University · 22 December 2026',
+text(s, 0.8, 4.9, 11.7, 1.0, 'Halil İbrahim Sayım  ·  Ömer Kayra Bekar  ·  Mustafa Enes Kuday\nBogazici University · 22 December 2026',
      size=16, color=RGBColor(0xDD, 0xDD, 0xDD))
-s.notes_slide.notes_text_frame.text = 'Presenter 1 opens. ~20 s.'
+s.notes_slide.notes_text_frame.text = 'Opening. ~20 s.'
 
 # ------------------------------------------------------------------ section 1: problem & KPIs
 s = slide('The task: find, follow and tag a person indoors', 1,
