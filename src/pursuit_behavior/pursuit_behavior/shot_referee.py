@@ -7,6 +7,8 @@ walls of the map (occupancy-grid ray casting); it is a HIT if the person is reac
 within the launcher's range.
 """
 import math
+import threading
+import time
 
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.node import Node
@@ -42,6 +44,15 @@ class ShotReferee(Node):
         self.create_subscription(Empty, '/turret/fire', self.on_fire, 10)
         self.pub = self.create_publisher(ShotResult, '/turret/shot_result', 10)
         self.mk = self.create_publisher(Marker, '/turret/shot_marker', 10)
+        # draw the shot in the Gazebo GUI too (no effect without a GUI)
+        self.declare_parameter('gazebo_markers', True)
+        self.gz = self.gz_empty = None
+        try:
+            from gz.msgs10.empty_pb2 import Empty as GzEmpty
+            from gz.transport13 import Node as GzNode
+            self.gz, self.gz_empty = GzNode(), GzEmpty
+        except ImportError:
+            self.get_logger().info('gz-transport python bindings not found: no shot markers in Gazebo')
 
     def on_js(self, m):
         for n, p in zip(m.name, m.position):
@@ -95,18 +106,76 @@ class ShotReferee(Node):
                 res.hit, res.reason = True, f'hit at {hit_t:.2f} m, z={z:.2f} m'
         self.pub.publish(res)
         self.get_logger().info(f'SHOT {"HIT" if res.hit else "MISS"}: {res.reason}')
-        m = Marker()
-        m.header = res.header
-        m.ns, m.id, m.type = 'shot', 0, Marker.LINE_STRIP
         L = min(wall, maxr) if hit_t is None else hit_t
-        m.points = [Point(x=ox, y=oy, z=pz), Point(x=ox + ux * L, y=oy + uy * L, z=pz + math.tan(el) * L)]
-        m.scale.x = 0.04
-        m.color.a = 1.0
-        m.color.g = 1.0 if res.hit else 0.0
-        m.color.r = 0.0 if res.hit else 1.0
-        m.color.b = 1.0
-        m.lifetime.sec = 3
-        self.mk.publish(m)
+        start = (ox, oy, pz)
+        end = (ox + ux * L, oy + uy * L, pz + math.tan(el) * L)
+        self.draw_rviz(res, start, end)
+        if self.get_parameter('gazebo_markers').value and self.gz is not None:
+            threading.Thread(target=self.draw_gazebo, args=(res.hit, start, end), daemon=True).start()
+
+    # ------------------------------------------------------------------ visualisation only
+    def draw_rviz(self, res, start, end):
+        hit = res.hit
+        col = (1.0, 0.1, 0.1) if hit else (0.6, 0.6, 0.6)
+        life = 15
+        ray = Marker()
+        ray.header = res.header
+        ray.ns, ray.id, ray.type = 'shot', 0, Marker.LINE_STRIP
+        ray.points = [Point(x=start[0], y=start[1], z=start[2]), Point(x=end[0], y=end[1], z=end[2])]
+        ray.scale.x = 0.08
+        ray.color.r, ray.color.g, ray.color.b, ray.color.a = 1.0, 0.65, 0.0, 1.0
+        ray.lifetime.sec = life
+        ball = Marker()
+        ball.header = res.header
+        ball.ns, ball.id, ball.type = 'shot', 1, Marker.SPHERE
+        ball.pose.position = Point(x=end[0], y=end[1], z=end[2])
+        ball.pose.orientation.w = 1.0
+        ball.scale.x = ball.scale.y = ball.scale.z = 0.45
+        ball.color.r, ball.color.g, ball.color.b, ball.color.a = col[0], col[1], col[2], 0.9
+        ball.lifetime.sec = life
+        txt = Marker()
+        txt.header = res.header
+        txt.ns, txt.id, txt.type = 'shot', 2, Marker.TEXT_VIEW_FACING
+        txt.pose.position = Point(x=end[0], y=end[1] + 0.5, z=end[2] + 0.8)
+        txt.pose.orientation.w = 1.0
+        txt.scale.z = 0.5
+        txt.text = ('HIT ' if hit else 'MISS ') + f'{res.range:.1f} m'
+        txt.color.r, txt.color.g, txt.color.b, txt.color.a = col[0], col[1], col[2], 1.0
+        txt.lifetime.sec = life
+        for m in (ray, ball, txt):
+            self.mk.publish(m)
+
+    def _gz_marker(self, ns, mid, mtype, pos, size, rgb, life_s):
+        from gz.msgs10.marker_pb2 import Marker as GzMarker
+        m = GzMarker()
+        m.ns, m.id, m.action, m.type, m.visibility = ns, mid, GzMarker.ADD_MODIFY, mtype, GzMarker.GUI
+        m.lifetime.sec = int(life_s)
+        m.lifetime.nsec = int((life_s % 1) * 1e9)
+        m.pose.position.x, m.pose.position.y, m.pose.position.z = pos
+        m.scale.x = m.scale.y = m.scale.z = size
+        for c in (m.material.ambient, m.material.diffuse, m.material.emissive):
+            c.r, c.g, c.b, c.a = rgb[0], rgb[1], rgb[2], 1.0
+        # one-way service: the GUI draws it but never answers, so do not wait for a reply
+        self.gz.request('/marker', m, GzMarker, self.gz_empty, 1)
+
+    def draw_gazebo(self, hit, start, end):
+        """Fly an orange ball from the muzzle to the impact point, then flash the impact (GUI only)."""
+        try:
+            from gz.msgs10.marker_pb2 import Marker as GzMarker
+            n = 12
+            dur = 0.8              # s on screen (slower than the real 8 m/s flight so it can be seen)
+            for i in range(n + 1):
+                f = i / n
+                p = tuple(a + f * (b - a) for a, b in zip(start, end))
+                self._gz_marker('shot_ball', 0, GzMarker.SPHERE, p, 0.12, (1.0, 0.55, 0.0), 0.3)
+                if i % 2 == 0:     # dotted trail
+                    self._gz_marker('shot_trail', i, GzMarker.SPHERE, p, 0.05, (1.0, 0.8, 0.2), 10.0)
+                time.sleep(dur / n)
+            # yellow flash on a hit (contrasts with the magenta suit), grey puff on a miss
+            self._gz_marker('shot_impact', 0, GzMarker.SPHERE, end, 0.65 if hit else 0.3,
+                            (1.0, 0.9, 0.0) if hit else (0.5, 0.5, 0.5), 5.0)
+        except Exception as e:  # noqa: BLE001  (visualisation must never break the referee)
+            self.get_logger().warn(f'gazebo marker failed: {e}')
 
 
 def main():
