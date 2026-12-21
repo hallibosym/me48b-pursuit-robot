@@ -70,12 +70,13 @@ Useful launch arguments (all `true/false` unless noted):
 Watch the mission while it runs (second terminal; events are kept, so it also works when started late):
 
 ```bash
-ros2 topic echo --qos-durability transient_local --qos-depth 100 /pursuit/events   # states, fire, shot, mission_end
+ros2 topic echo /pursuit/events std_msgs/msg/String --qos-durability transient_local --qos-depth 100   # states, fire, shot, mission_end
 ros2 topic echo /pursuit/state
 ```
 
-With `fire:=true` (default) the mission ends at the first hit and the robot stops (state `DONE`);
-use `fire:=false` to watch continuous following.
+With `fire:=true` (default) the person starts hidden in room NE, the mission ends at the first hit and
+the robot stops (state `DONE`). `person_start:=sw_3` hides it in the room without a security camera;
+`fire:=false` gives continuous following (person starts in front of the robot).
 
 ## Rebuilding the map (done once, map is in the repo)
 

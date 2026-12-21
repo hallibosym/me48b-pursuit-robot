@@ -30,7 +30,8 @@ ARGS = {
     'manager': ('true', 'run the pursuit state machine (false = robot stays still, for sensor tests)'),
     'shadow_ekfs': ('true', 'run single-sensor EKFs alongside (offline ablation)'),
     'person_mode': ('random', 'random | scripted | static'),
-    'person_start': ('', 'start node of the person (building.yaml person_graph)'),
+    'person_start': ('', 'start node of the person (building.yaml person_graph); default: in front of the '
+                         'robot, or hidden in room NE (ne_2) when fire:=true so the mission has something to find'),
     'seed': ('1', 'random seed for the person'),
     'person_speed': ('0.0', 'm/s, 0 = building.yaml default'),
     'mission_timeout': ('300.0', 's'),
@@ -69,7 +70,7 @@ def setup(context):
         Node(package='pursuit_behavior', executable='turret_controller', parameters=[st]),
         # ---- simulation-side helpers (person actor + shot referee)
         Node(package='pursuit_behavior', executable='person_mover', output='screen',
-             parameters=[st, {'mode': c['person_mode'], 'seed': int(c['seed']), 'start_node': c['person_start'],
+             parameters=[st, {'mode': c['person_mode'], 'seed': int(c['seed']), 'start_node': c['person_start'] or ('ne_2' if b(context, 'fire') else ''),
                               'speed': float(c['person_speed'])}]),
         Node(package='pursuit_behavior', executable='shot_referee', output='screen', parameters=[st]),
     ]
