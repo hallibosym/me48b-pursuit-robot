@@ -2,7 +2,7 @@
 
 Repository: https://github.com/hallibosym/me48b-pursuit-robot
 
-ME 48B – Introduction to Mobile Robotics, Boğaziçi University — term project (team of 4).
+ME 48B – Introduction to Mobile Robotics, Bogazici University — term project (team of 4).
 
 A simulated TurtleBot3 Waffle patrols an office building, detects a moving person with its
 **RGB-D camera, 2D LiDAR and thermal camera**, fuses the detections in a **multi-sensor EKF**,

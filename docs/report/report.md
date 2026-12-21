@@ -1,7 +1,7 @@
 ---
 title: "Multi-Sensor Person Tracking and Pursuit Robot with Building-Wide Camera Assistance"
 subtitle: "ME 48B – Introduction to Mobile Robotics, Term Project Report"
-author: "Halil İbrahim Sayım, Ömer Kayra Bekar, Mustafa Enes Kuday — Boğaziçi University"
+author: "Halil İbrahim Sayım, Ömer Kayra Bekar, Mustafa Enes Kuday — Bogazici University"
 date: "21 December 2026"
 geometry: margin=2cm
 fontsize: 10pt

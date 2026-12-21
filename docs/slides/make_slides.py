@@ -141,7 +141,7 @@ text(s, 0.8, 2.0, 11.7, 1.6, 'Multi-Sensor Person Tracking and Pursuit Robot\nwi
      size=34, color=RGBColor(255, 255, 255), bold=True)
 text(s, 0.8, 4.1, 11.7, 0.6, 'ME 48B Introduction to Mobile Robotics: term project', size=20,
      color=RGBColor(0xF4, 0xA2, 0x61))
-text(s, 0.8, 4.9, 11.7, 1.0, '[Member 1]  ·  [Member 2]  ·  [Member 3]  ·  [Member 4]\nBoğaziçi University · 22 December 2026',
+text(s, 0.8, 4.9, 11.7, 1.0, '[Member 1]  ·  [Member 2]  ·  [Member 3]  ·  [Member 4]\nBogazici University · 22 December 2026',
      size=16, color=RGBColor(0xDD, 0xDD, 0xDD))
 s.notes_slide.notes_text_frame.text = 'Presenter 1 opens. ~20 s.'
 
